@@ -261,11 +261,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            // Just save the video URL, don't change step or status here
             await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
-            setIsUploading(false);
             setVideoFile(null);
+            setIsUploading(false);
             toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
@@ -338,8 +337,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-            await saveApplicationProgress('On Process', 4);
-            goToNextStep();
+             await saveApplicationProgress('On Process', 4);
+             goToNextStep();
         } else if (currentStep === 4) { // Step 5: Schedule
              await finalSubmit();
         }
@@ -376,14 +375,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       const stepInfo = steps[currentStep];
       if (!stepInfo) return "Save & Continue";
       if (stepInfo.id === 5) return "Confirm & Submit Application";
-      if (stepInfo.id === 3) return "Agree & Continue";
       return "Save & Continue";
   }
 
   const isContinueDisabled = () => {
       if (isLoading || isSubmitting || isUploading) return true;
-      if (currentStep === 1 && !isStep2ContinueEnabled) return true;
-      if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
       return false;
   }
 
@@ -620,7 +616,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     <Button 
                         type="button" 
                         onClick={processStep} 
-                        disabled={isSubmitting || isUploading || isLoading}
+                        disabled={isContinueDisabled()}
                     >
                         {getContinueButtonText()}
                     </Button>
@@ -633,3 +629,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
