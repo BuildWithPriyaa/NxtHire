@@ -261,11 +261,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
+            await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
             setVideoFile(null);
-            toast({ title: "Success", description: "Video uploaded successfully! Our team will review it.", variant: "default", className: "bg-accent text-accent-foreground" });
+            toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
   }
@@ -338,14 +338,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-             if (applicationStatus.toLowerCase() === 'eligible') {
-                 // The admin has marked them eligible, so now they can proceed.
-                 // We update their step to 4.
-                 await saveApplicationProgress('Eligible', 4);
-                 goToNextStep();
-             } else {
-                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
-            }
+            await saveApplicationProgress('On Process', 4);
+            goToNextStep();
         } else if (currentStep === 4) { // Step 5: Schedule
              await finalSubmit();
         }
@@ -607,11 +601,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                              <div className="flex flex-col items-center gap-4">
                                  <CheckCircle className="h-16 w-16 text-accent" />
                                  <p className="text-center font-semibold">Video Uploaded Successfully!</p>
-                                 {applicationStatus.toLowerCase() !== 'eligible' && (
-                                     <p className="text-sm text-destructive text-center">
-                                         Your assignment is under evaluation. You can proceed to the next step once your application is marked as 'Eligible' by our team.
-                                     </p>
-                                 )}
                              </div>
                          )}
 
@@ -641,3 +630,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
