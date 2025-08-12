@@ -81,7 +81,7 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
     const { application, user } = data;
     const applicationQuestions = Object.keys(application).filter(key => 
         ![
-            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl'
+            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent'
         ].includes(key)
     );
 
@@ -112,9 +112,9 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
                                     <CardTitle className="flex items-center gap-2"><Briefcase className="h-5 w-5" /> Job Info</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3 text-sm">
-                                    <p><span className="font-semibold">Role:</span> {application.role}</p>
-                                    <p><span className="font-semibold">Applied on:</span> {application.date}</p>
-                                    <p><span className="font-semibold">Status:</span> <Badge variant="secondary">{application.status}</Badge></p>
+                                    <div className="flex items-center gap-2"><span className="font-semibold">Role:</span> {application.role}</div>
+                                    <div className="flex items-center gap-2"><span className="font-semibold">Applied on:</span> {application.date}</div>
+                                    <div className="flex items-center gap-2"><span className="font-semibold">Status:</span> <Badge variant="secondary">{application.status}</Badge></div>
                                 </CardContent>
                             </Card>
                             {application.videoUrl && (
