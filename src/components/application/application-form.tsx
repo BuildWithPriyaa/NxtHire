@@ -342,12 +342,24 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              await saveApplicationProgress('On Process', 2);
              goToNextStep();
         } else if (currentStep === 2) { // Step 3: Consent
-             await saveApplicationProgress('On Process', 3, { 
+            const dataToSave = { 
                 fieldWork: fieldWorkAnswer, 
                 weekends: weekendsAnswer, 
                 consent: isConsentChecked 
-             });
-             goToNextStep();
+            };
+            if (fieldWorkAnswer === 'yes' && weekendsAnswer === 'yes' && isConsentChecked) {
+                await saveApplicationProgress('On Process', 3, dataToSave);
+                goToNextStep();
+            } else {
+                const reason = "Candidate did not consent to all terms.";
+                await saveApplicationProgress('Ineligible', 2, { ...dataToSave, rejectionReason: reason });
+                toast({
+                    title: "Application Ineligible",
+                    description: "You must agree to all terms to proceed.",
+                    variant: "destructive",
+                    duration: 5000,
+                });
+            }
         } else if (currentStep === 3) { // Step 4: Video
             await saveApplicationProgress('In-Review', 4, { videoUrl });
             goToNextStep();
@@ -382,11 +394,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       }
       
       if(currentStep === 2) { // Step 3: Consent
-        return !isConsentChecked;
+        return !isConsentChecked || !fieldWorkAnswer || !weekendsAnswer;
       }
       
       if(currentStep === 3) { // Step 4: Video
-        return false;
+        return !videoUrl;
       }
       
       return false;
@@ -448,13 +460,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 && displayedStep?.id !== 5 ? (
+                {applicationStatus.toLowerCase() === 'ineligible' && currentStep >= 0 && displayedStep?.id !== 5 ? (
                     <Alert variant="destructive">
                         <XCircle className="h-4 w-4" />
                         <AlertTitle>Application Not Progressing</AlertTitle>
                         <AlertDescription>
                             We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
                             {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                            <Button asChild variant="secondary" className="mt-4">
+                                <Link href="/dashboard">Back to Dashboard</Link>
+                            </Button>
                         </AlertDescription>
                     </Alert>
                 ) : (
