@@ -2,12 +2,14 @@
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase, XCircle } from "lucide-react";
+import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase, XCircle, Cake, Mail, Phone, Home, VenetianMask } from "lucide-react";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { format } from 'date-fns';
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 type ApplicationData = {
     [key: string]: any;
@@ -39,6 +41,16 @@ const getQuestionLabel = (id: string) => {
     };
     return labels[id] || id;
 }
+
+const getInitials = (name: string) => {
+    if (!name) return "";
+    const names = name.split(' ');
+    if (names.length > 1) {
+        return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+}
+
 
 const getApplicationDetails = async (applicationId: string): Promise<CombinedData> => {
     try {
@@ -93,20 +105,59 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
                     <Button asChild variant="outline" className="mb-4">
                         <Link href="/admin/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Back to Dashboard</Link>
                     </Button>
+                     <Card className="mb-8 shadow-lg">
+                        <CardHeader className="flex flex-row items-center gap-4 border-b p-4">
+                            <Avatar className="h-16 w-16">
+                                <AvatarFallback className="text-xl">{getInitials(user.fullName)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle className="text-2xl">{user.fullName}</CardTitle>
+                                <CardDescription>Candidate Profile & Application</CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-6">
+                           <ul className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6">
+                               <li className="flex items-start gap-4">
+                                   <Mail className="h-5 w-5 text-muted-foreground mt-1" />
+                                   <div>
+                                       <p className="text-sm text-muted-foreground">Email Address</p>
+                                       <p className="font-medium">{user.email || 'N/A'}</p>
+                                   </div>
+                               </li>
+                               <li className="flex items-start gap-4">
+                                   <Phone className="h-5 w-5 text-muted-foreground mt-1" />
+                                   <div>
+                                       <p className="text-sm text-muted-foreground">Phone Number</p>
+                                       <p className="font-medium">{user.phone || application.userId}</p>
+                                   </div>
+                               </li>
+                               <li className="flex items-start gap-4">
+                                   <Cake className="h-5 w-5 text-muted-foreground mt-1" />
+                                   <div>
+                                       <p className="text-sm text-muted-foreground">Date of Birth</p>
+                                       <p className="font-medium">{user.dob?.toDate ? format(user.dob.toDate(), 'PPP') : 'N/A'}</p>
+                                   </div>
+                               </li>
+                               <li className="flex items-start gap-4">
+                                   <VenetianMask className="h-5 w-5 text-muted-foreground mt-1" />
+                                   <div>
+                                       <p className="text-sm text-muted-foreground">Gender</p>
+                                       <p className="font-medium capitalize">{user.gender || 'N/A'}</p>
+                                   </div>
+                               </li>
+                               <li className="flex items-start gap-4 md:col-span-2">
+                                   <Home className="h-5 w-5 text-muted-foreground mt-1" />
+                                   <div>
+                                       <p className="text-sm text-muted-foreground">Address</p>
+                                       <p className="font-medium">{user.address || 'No address provided'}</p>
+                                   </div>
+                               </li>
+                           </ul>
+                        </CardContent>
+                    </Card>
+
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        {/* Left Column - User Details */}
                         <div className="md:col-span-1 space-y-6">
-                            <Card className="shadow-lg">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><User className="h-5 w-5" /> Candidate Details</CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-3 text-sm">
-                                    <div className="font-semibold">{user.fullName || 'N/A'}</div>
-                                    <div className="text-muted-foreground">{user.email || 'N/A'}</div>
-                                    <div className="text-muted-foreground">{user.phone || application.userId}</div>
-                                    <div className="text-muted-foreground pt-2">{user.address || 'No address provided'}</div>
-                                </CardContent>
-                            </Card>
                              <Card className="shadow-lg">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><Briefcase className="h-5 w-5" /> Job Info</CardTitle>
@@ -131,7 +182,6 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
                             )}
                         </div>
 
-                        {/* Right Column - Application Details */}
                         <div className="md:col-span-2">
                              <Card className="shadow-lg">
                                 <CardHeader>

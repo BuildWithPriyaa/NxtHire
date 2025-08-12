@@ -169,12 +169,6 @@ export default function AdminDashboardPage() {
                                         View Application
                                     </Link>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <Link href={`/admin/profile/${app.userId}`}>
-                                        <User className="mr-2 h-4 w-4" />
-                                        View Profile
-                                    </Link>
-                                </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => updateApplicationStatus(app.id, 'Eligible')}>
                                     <CheckCircle className="mr-2 h-4 w-4" />
