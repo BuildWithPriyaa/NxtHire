@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -40,6 +41,7 @@ export function LoginForm() {
     // Simulate API call
     setTimeout(() => {
       setIsLoading(false);
+      localStorage.setItem("userPhone", values.phone);
       // On first login, redirect to application, otherwise to dashboard
       // For this UI-only build, we'll always go to the application form
       router.push("/application");
