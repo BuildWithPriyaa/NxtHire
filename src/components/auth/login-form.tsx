@@ -28,7 +28,7 @@ const phoneSchema = z.object({
 
 const otpSchema = z.object({
     otp: z.string().min(6, {
-        message: "OTP must be 6 digits.",
+        message: "OTP must be at least 6 digits.",
     }),
 });
 
@@ -41,6 +41,7 @@ export function LoginForm({ userType }: LoginFormProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [showOtpInput, setShowOtpInput] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState("");
 
   const phoneForm = useForm<z.infer<typeof phoneSchema>>({
     resolver: zodResolver(phoneSchema),
@@ -62,30 +63,40 @@ export function LoginForm({ userType }: LoginFormProps) {
     setTimeout(() => {
         setIsLoading(false);
         setShowOtpInput(true);
+        setPhoneNumber(values.phone);
         localStorage.setItem("userPhone", values.phone);
         toast({
             title: "Verification Code Sent (Simulated)",
-            description: "Please enter any 6 digits to proceed.",
+            description: `Enter the phone number '${values.phone}' as the OTP to proceed.`,
         });
     }, 1000);
   }
 
   const onVerifyOtp = (values: z.infer<typeof otpSchema>) => {
     setIsLoading(true);
-    // Simulate OTP verification
+    
     setTimeout(() => {
-        setIsLoading(false);
-        toast({
-            title: "Login Successful",
-            description: "You have been successfully logged in.",
-            variant: "default",
-            className: "bg-accent text-accent-foreground border-accent"
-        });
+        if (values.otp === phoneNumber) {
+            setIsLoading(false);
+            toast({
+                title: "Login Successful",
+                description: "You have been successfully logged in.",
+                variant: "default",
+                className: "bg-accent text-accent-foreground border-accent"
+            });
 
-        if (userType === 'candidate') {
-            router.push("/application");
+            if (userType === 'candidate') {
+                router.push("/application");
+            } else {
+                router.push("/admin/dashboard");
+            }
         } else {
-            router.push("/admin/dashboard");
+             setIsLoading(false);
+             toast({
+                title: "Login Failed",
+                description: "The OTP you entered is incorrect.",
+                variant: "destructive",
+            });
         }
     }, 1000);
   }
