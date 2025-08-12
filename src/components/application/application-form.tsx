@@ -82,7 +82,6 @@ function createFormSchema(questions: Question[]) {
       return acc;
     }, {} as Record<string, z.ZodType<any, any>>);
     
-    // Add specific logic for experience fields
     return z.object(schemaObject).superRefine((data, ctx) => {
         if (data.fresherOrExperienced === 'Experienced') {
             for (const id of experienceQuestionIds) {
@@ -106,18 +105,59 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [applicationId, setApplicationId] = useState<string | null>(null);
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
-  const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm<FormData>({
+  const { control, handleSubmit, trigger, watch, formState: { errors }, setValue } = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {}),
-    mode: "onChange" // Validate on change to remove errors immediately
+    mode: "onChange"
   });
 
   const isExperienced = watch("fresherOrExperienced") === "Experienced";
+
+  const fetchApplicationProgress = useCallback(async () => {
+    const userPhone = localStorage.getItem("userPhone");
+    if (!userPhone) {
+      router.push('/login');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone), where("roleId", "==", job.id));
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        const appDoc = querySnapshot.docs[0];
+        const appData = appDoc.data();
+        setApplicationId(appDoc.id);
+
+        if (appData.applicationStep) {
+          setCurrentStep(appData.applicationStep);
+        }
+
+        // Pre-fill form with saved data
+        job.questions.forEach(q => {
+            if(appData[q.id]) {
+                setValue(q.id as any, appData[q.id]);
+            }
+        })
+
+      }
+    } catch (error) {
+      console.error("Error fetching application progress:", error);
+      toast({ title: "Error", description: "Could not load your application progress.", variant: "destructive" });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [job.id, router, toast, setValue]);
+
+  useEffect(() => {
+    fetchApplicationProgress();
+  }, [fetchApplicationProgress]);
     
   useEffect(() => {
     if (currentStep === 1) {
@@ -137,69 +177,59 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
 
-  const saveApplicationProgress = useCallback(async (status: string, data?: Partial<FormData>) => {
+  const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Partial<FormData>) => {
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
         toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
         router.push('/login');
-        return null;
+        return;
     }
 
+    const applicationData = {
+      userId: userPhone,
+      roleId: job.id,
+      role: job.title,
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      status: status,
+      applicationStep: step,
+      ...data,
+    };
+
     try {
-        const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone), where("roleId", "==", job.id));
-        const querySnapshot = await getDocs(q);
-
-        const applicationData = {
-          userId: userPhone,
-          roleId: job.id,
-          role: job.title,
-          date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-          status: status,
-          ...data,
-        };
-
-        if (querySnapshot.empty) {
-            const docRef = await addDoc(collection(db, "nxthire-applications"), applicationData);
-            return docRef.id;
+        if (applicationId) {
+            const docRef = doc(db, "nxthire-applications", applicationId);
+            await updateDoc(docRef, applicationData);
         } else {
-            const docId = querySnapshot.docs[0].id;
-            const existingData = querySnapshot.docs[0].data();
-            await updateDoc(doc(db, "nxthire-applications", docId), {
-                ...existingData,
-                ...applicationData
-            });
-            return docId;
+            const docRef = await addDoc(collection(db, "nxthire-applications"), applicationData);
+            setApplicationId(docRef.id);
         }
     } catch (error) {
         console.error("Error saving application progress: ", error);
         toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
-        return null;
     }
-  }, [job.id, job.title, router, toast]);
+  }, [job.id, job.title, router, toast, applicationId]);
 
   const processStep = async () => {
+    setIsLoading(true);
     if (currentStep === 0) {
         const isValid = await trigger();
-        if (!isValid) return;
-        handleSubmit((data) => {
-            const step1Data = {
-                nativeLanguage: data.nativeLanguage,
-                languageProficiency: data.languageProficiency,
-                maritalStatus: data.maritalStatus,
-                hasLaptop: data.hasLaptop,
-                isTravelOk: data.isTravelOk,
-                joiningTime: data.joiningTime,
-                fresherOrExperienced: data.fresherOrExperienced,
-                yearsOfExperience: data.yearsOfExperience,
-                edTechExperience: data.edTechExperience,
-                currentCTC: data.currentCTC,
-                previousResponsibility: data.previousResponsibility
-            }
-            saveApplicationProgress('Applied', step1Data);
+        if (!isValid) {
+            setIsLoading(false);
+            return;
+        }
+        handleSubmit(async (data) => {
+            const step1Data = job.questions.reduce((acc, q) => {
+                acc[q.id] = data[q.id as keyof FormData] || "";
+                return acc;
+            }, {} as Record<string, any>);
+            
+            await saveApplicationProgress('On Process', currentStep + 1, step1Data);
+            setIsLoading(false);
             goToNextStep();
         })();
     } else {
-        saveApplicationProgress('On Process');
+        await saveApplicationProgress('On Process', currentStep + 1);
+        setIsLoading(false);
         goToNextStep();
     }
   };
@@ -212,24 +242,20 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
   
-  const finalSubmit = () => {
+  const finalSubmit = async () => {
     setIsLoading(true);
-    setTimeout(() => {
-      saveApplicationProgress('Applied');
-      setIsLoading(false);
-      toast({
-        title: "Application Submitted!",
-        description: "Your application has been received.",
-        variant: "default",
-        className: "bg-accent text-accent-foreground border-accent"
-      });
-      router.push("/dashboard");
-    }, 1500);
+    await saveApplicationProgress('Applied', currentStep);
+    setIsLoading(false);
+    toast({
+      title: "Application Submitted!",
+      description: "Your application has been received.",
+      variant: "default",
+      className: "bg-accent text-accent-foreground border-accent"
+    });
+    router.push("/dashboard");
   }
 
   const onSubmit = (data: FormData) => {
-    // This function is mainly used by handleSubmit to capture data
-    // The actual processing is now in processStep
     console.log("Form data capture for step 1:", data);
   };
   
@@ -311,7 +337,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                 render={({ field }) => (
                                     <>
                                     {q.type === 'select' && (
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value}>
                                         <SelectTrigger>
                                             <SelectValue placeholder={`Select ${q.text}`} />
                                         </SelectTrigger>
@@ -321,7 +347,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                         </Select>
                                     )}
                                     {q.type === 'radio' && (
-                                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
+                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4">
                                         {q.options.map(opt => (
                                             <div key={opt} className="flex items-center space-x-2">
                                             <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />

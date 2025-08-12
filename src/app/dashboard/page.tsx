@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -29,6 +30,7 @@ type Application = {
     role: string;
     date: string;
     status: string;
+    applicationStep?: number;
 }
 
 const getStatusBadge = (status: string) => {
@@ -76,6 +78,7 @@ export default function DashboardPage() {
                 role: data.role,
                 date: data.date,
                 status: data.status,
+                applicationStep: data.applicationStep,
             });
         });
         setMyApplications(apps);
@@ -157,7 +160,10 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {activeRoles.map(role => {
-                    const hasApplied = myApplications.some(app => app.roleId === role.id);
+                    const application = myApplications.find(app => app.roleId === role.id);
+                    const hasApplied = !!application;
+                    const onProcess = application?.status === 'On Process';
+
                     return (
                         <div key={role.id} className="rounded-lg border p-4">
                             <h3 className="font-semibold">{role.title}</h3>
@@ -165,9 +171,9 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                            <Button asChild className="mt-2 w-full" variant={hasApplied ? "secondary" : "default"} disabled={hasApplied}>
-                                <Link href={`/jobs/${role.id}`}>
-                                    {hasApplied ? "Applied" : "View & Apply"}
+                            <Button asChild className="mt-2 w-full" variant={hasApplied && !onProcess ? "secondary" : "default"} disabled={hasApplied && !onProcess}>
+                                <Link href={onProcess ? `/application/${role.id}` : `/jobs/${role.id}`}>
+                                    {onProcess ? "Continue Application" : (hasApplied ? "Applied" : "View & Apply")}
                                 </Link>
                             </Button>
                         </div>
