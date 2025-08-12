@@ -60,6 +60,7 @@ const jobDetails = {
         { id: "languageProficiency", text: "Rate Your Language Proficiency", type: "select", options: ["Excellent", "Good", "Average", "Poor"], required: true },
         { id: "maritalStatus", text: "Marital Status", type: "select", options: ["Married", "Single"], required: true },
         { id: "hasLaptop", text: "Do You Have Laptop", type: "select", options: ["Yes", "No"], required: true },
+        { id: "hasTwoWheeler", text: "Do you have a two wheeler?", type: "select", options: ["Yes", "No"], required: true },
         { id: "isTravelOk", text: "You’ll travel to 12th-grade schools, meet principals, and take sessions for students. Are you okay with that?", type: "select", options: ["Yes", "No"], required: true },
         { id: "joiningTime", text: "How Soon Can You Join Us", type: "select", options: ["Immediate", "15 Days", "30 Days", "More Than a Month"], required: true },
         { id: "fresherOrExperienced", text: "Are you a fresher or experienced?", type: "radio", options: ["Fresher", "Experienced"], required: true },
@@ -183,7 +184,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     } finally {
         setIsLoading(false);
     }
-  }, [job.id, router, toast, setValue]);
+  }, [job.id, job.questions, router, toast, setValue]);
 
   useEffect(() => {
     fetchApplicationProgress();
@@ -337,16 +338,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-            if (applicationStatus.toLowerCase() === 'eligible') {
-                 await saveApplicationProgress('Eligible', 4);
-                 goToNextStep();
-             } else {
-                 if (videoUrl) {
-                    toast({ title: "Evaluation Pending", description: "Your submission is under review. You can proceed once eligible."});
-                 } else {
-                    toast({ title: "Video Required", description: "Please upload your video before continuing."});
-                 }
-            }
+            await saveApplicationProgress('In-Review', 4, { videoUrl });
+            goToNextStep();
         } else if (currentStep === 4) { // Step 5: Schedule
             // This is handled by external logic/UI for now.
             if (applicationStatus.toLowerCase() === 'eligible') {
@@ -576,7 +569,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                     </p>
                                 )}
                                 <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
-                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+                                    <UploadCloud className="mr-2 h-4 w-4" />
                                     Upload & Save
                                 </Button>
                                 {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
@@ -595,19 +588,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 {displayedStep?.id === 5 && (
                     <div>
                         {applicationStatus.toLowerCase() === 'ineligible' ? (
-                             <div className="flex flex-col items-center justify-center h-full">
-                                <Alert variant="destructive">
-                                    <XCircle className="h-4 w-4" />
-                                    <AlertTitle>Application Not Progressing</AlertTitle>
-                                    <AlertDescription>
-                                        We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
-                                        {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
-                                    </AlertDescription>
-                                </Alert>
-                                <Button asChild className="mt-6">
-                                    <Link href="/dashboard">Back to Dashboard</Link>
-                                </Button>
-                            </div>
+                             <Alert variant="destructive">
+                                 <XCircle className="h-4 w-4" />
+                                 <AlertTitle>Application Not Progressing</AlertTitle>
+                                 <AlertDescription>
+                                     We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+                                     {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                                 </AlertDescription>
+                             </Alert>
                         ) : applicationStatus.toLowerCase() === 'eligible' ? (
                             <div className="flex flex-col items-center justify-center h-48">
                                 <CheckCircle className="h-12 w-12 text-accent mb-4" />

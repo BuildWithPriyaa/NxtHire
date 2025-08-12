@@ -31,6 +31,7 @@ const getQuestionLabel = (id: string) => {
         languageProficiency: "Language Proficiency",
         maritalStatus: "Marital Status",
         hasLaptop: "Has Laptop",
+        hasTwoWheeler: "Has Two-Wheeler",
         isTravelOk: "Comfortable with Travel",
         joiningTime: "Availability to Join",
         fresherOrExperienced: "Experience Level",
@@ -260,5 +261,3 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
         </div>
     );
 }
-
-    

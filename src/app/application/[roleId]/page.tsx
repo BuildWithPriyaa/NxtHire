@@ -14,6 +14,7 @@ const jobDetails = {
         { id: "languageProficiency", text: "Rate Your Language Proficiency", type: "select", options: ["Excellent", "Good", "Average", "Poor"], required: true },
         { id: "maritalStatus", text: "Marital Status", type: "select", options: ["Married", "Single"], required: true },
         { id: "hasLaptop", text: "Do You Have Laptop", type: "select", options: ["Yes", "No"], required: true },
+        { id: "hasTwoWheeler", text: "Do you have a two wheeler?", type: "select", options: ["Yes", "No"], required: true },
         { id: "isTravelOk", text: "You’ll travel to 12th-grade schools, meet principals, and take sessions for students. Are you okay with that?", type: "select", options: ["Yes", "No"], required: true },
         { id: "joiningTime", text: "How Soon Can You Join Us", type: "select", options: ["Immediate", "15 Days", "30 Days", "More Than a Month"], required: true },
         { id: "fresherOrExperienced", text: "Are you a fresher or experienced?", type: "radio", options: ["Fresher", "Experienced"], required: false },
