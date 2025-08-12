@@ -160,7 +160,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
           setVideoUrl(appData.videoUrl);
         }
         if (appData.consent) {
-          setIsConsentChecked(true);
+          setIsConsentChecked(appData.consent);
         }
          if (appData.fieldWork) {
           setFieldWorkAnswer(appData.fieldWork);
@@ -261,7 +261,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 4, { videoUrl: downloadURL }, false);
+            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setVideoFile(null);
             setIsUploading(false);
@@ -343,8 +343,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 await saveApplicationProgress('In-Review', 4, {}, false);
                 goToNextStep();
              }
-        } else if (currentStep === 4) { // Step 5: Schedule
-             await finalSubmit();
         }
     } catch (error) {
         // Error is already toasted in saveApplicationProgress
@@ -357,17 +355,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     }
-  }
-  
-  const finalSubmit = async () => {
-    await saveApplicationProgress('Applied', 5); // Step 5 is final
-    toast({
-      title: "Application Submitted!",
-      description: "Your application has been received.",
-      variant: "default",
-      className: "bg-accent text-accent-foreground border-accent"
-    });
-    router.push("/dashboard");
   }
 
   const onSubmit = (data: FormData) => {
@@ -382,8 +369,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const isContinueDisabled = () => {
       if (isLoading || isSubmitting || isUploading) return true;
       
+      if(currentStep === 1) { // Step 2: Webinar
+        return !isStep2ContinueEnabled;
+      }
+      
+      if(currentStep === 2) { // Step 3: Consent
+        return !isConsentChecked;
+      }
+
       if(currentStep === 3) { // Step 4: Video
-        return !videoUrl;
+        return false; // Always enabled
       }
       
       return false;
@@ -597,7 +592,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 {displayedStep?.id === 5 && (
                     <div>
                         {applicationStatus.toLowerCase() === 'ineligible' ? (
-                            <div>
+                            <div className="flex flex-col items-center justify-center h-48">
                                 <Alert variant="destructive">
                                     <XCircle className="h-4 w-4" />
                                     <AlertTitle>Application Not Progressing</AlertTitle>
@@ -636,5 +631,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
