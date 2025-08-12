@@ -25,7 +25,11 @@ const formSchema = z.object({
   }),
 });
 
-export function LoginForm() {
+interface LoginFormProps {
+    userType: 'candidate' | 'admin';
+}
+
+export function LoginForm({ userType }: LoginFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -42,9 +46,15 @@ export function LoginForm() {
     setTimeout(() => {
       setIsLoading(false);
       localStorage.setItem("userPhone", values.phone);
-      // On first login, redirect to application, otherwise to dashboard
-      // For this UI-only build, we'll always go to the application form
-      router.push("/application");
+      
+      if (userType === 'candidate') {
+          // On first login, redirect to application, otherwise to dashboard
+          // For this UI-only build, we'll always go to the application form
+          router.push("/application");
+      } else {
+          router.push("/admin/dashboard");
+      }
+
     }, 1500);
   }
 

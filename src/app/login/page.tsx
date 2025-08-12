@@ -1,4 +1,4 @@
-import { LoginForm } from "@/components/auth/login-form";
+import { UnifiedLoginForm } from "@/components/auth/unified-login-form";
 import { Logo } from "@/components/logo";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
@@ -12,14 +12,14 @@ export default function LoginPage() {
               <Logo />
             </div>
             <CardTitle className="text-3xl font-bold tracking-tight">
-              Welcome
+              Welcome Back
             </CardTitle>
             <CardDescription className="text-muted-foreground">
-              Sign in to access your applications
+              Sign in to continue
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <LoginForm />
+            <UnifiedLoginForm />
           </CardContent>
         </Card>
       </div>
