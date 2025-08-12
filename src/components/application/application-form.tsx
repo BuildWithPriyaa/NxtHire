@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,11 +39,15 @@ const steps = [
   { id: 5, name: "Schedule Round 1" },
 ];
 
+const WEBINAR_VIDEO_ID = "s4L6-f7_p_4"; // Replace with your actual video ID
+const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
+
 export function ApplicationForm({ job }: ApplicationFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   
   const formSchema = z.object(
     job.questions.reduce((acc, q) => {
@@ -62,6 +66,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     resolver: zodResolver(formSchema),
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {})
   });
+  
+  useEffect(() => {
+    if (currentStep === 1) {
+      setIsStep2ContinueEnabled(false);
+      const timer = setTimeout(() => {
+        setIsStep2ContinueEnabled(true);
+      }, VIDEO_ENABLE_DELAY);
+      return () => clearTimeout(timer);
+    }
+  }, [currentStep]);
 
   const saveApplicationProgress = (status: string) => {
     const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
@@ -88,8 +102,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const processStep = async () => {
-    const isValid = await trigger();
-    if (!isValid) return;
+    // For step 1 (index 0), validate the form
+    if (currentStep === 0) {
+      const isValid = await trigger();
+      if (!isValid) return;
+    }
 
     if (currentStep === 0) {
         saveApplicationProgress('Applied');
@@ -158,7 +175,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
             <form onSubmit={handleSubmit(onSubmit)}>
               <CardHeader>
                 <CardTitle>Step {steps[currentStep].id}: {steps[currentStep].name}</CardTitle>
-                <CardDescription>Please provide your basic information.</CardDescription>
+                 {currentStep === 0 && <CardDescription>Please provide your basic information.</CardDescription>}
+                 {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
               </CardHeader>
               <CardContent>
                 {currentStep === 0 && (
@@ -202,15 +220,28 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     ))}
                   </div>
                 )}
-                {/* Other steps would go here */}
-                {currentStep > 0 && (
+                {currentStep === 1 && (
+                    <div className="flex flex-col items-center justify-center">
+                        <div className="aspect-video w-full">
+                           <iframe
+                                className="h-full w-full rounded-lg"
+                                src={`https://www.youtube.com/embed/${WEBINAR_VIDEO_ID}?autoplay=1`}
+                                title="YouTube video player"
+                                frameBorder="0"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                            ></iframe>
+                        </div>
+                    </div>
+                )}
+                {currentStep > 1 && (
                     <div className="flex items-center justify-center h-48">
                         <p className="text-muted-foreground">This step is not yet implemented.</p>
                     </div>
                 )}
               </CardContent>
               <CardFooter className="flex justify-end">
-                <Button type="button" onClick={processStep} disabled={isLoading}>
+                 <Button type="button" onClick={processStep} disabled={isLoading || (currentStep === 1 && !isStep2ContinueEnabled)}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {currentStep === steps.length - 1 ? "Confirm & Submit" : "Save & Continue"}
                 </Button>
