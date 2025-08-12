@@ -49,22 +49,53 @@ export function LoginForm({ userType }: LoginFormProps) {
     
     // Simulate logging in
     localStorage.setItem("userPhone", values.phone);
-    toast({
-        title: "Login Successful",
-        description: "You have been successfully logged in.",
-        variant: "default",
-        className: "bg-accent text-accent-foreground border-accent"
-    });
 
     if (userType === 'admin') {
-        router.push("/admin/dashboard");
-        setIsLoading(false);
+        try {
+            const adminDocRef = doc(db, "nxthire-admins", values.phone);
+            const adminDoc = await getDoc(adminDocRef);
+
+            if(adminDoc.exists()) {
+                toast({
+                    title: "Admin Login Successful",
+                    description: "You have been successfully logged in.",
+                    variant: "default",
+                    className: "bg-accent text-accent-foreground border-accent"
+                });
+                router.push("/admin/dashboard");
+            } else {
+                 toast({
+                    title: "Access Denied",
+                    description: "You are not authorized to access the admin panel.",
+                    variant: "destructive",
+                });
+                localStorage.removeItem("userPhone");
+            }
+
+        } catch (error) {
+             toast({
+                title: "Error",
+                description: "Could not verify admin status. Please try again.",
+                variant: "destructive",
+            });
+            localStorage.removeItem("userPhone");
+        } finally {
+            setIsLoading(false);
+        }
         return;
     }
 
+    // Candidate Login
     try {
         const userDocRef = doc(db, "nxthire-users", values.phone);
         const userDoc = await getDoc(userDocRef);
+        
+        toast({
+            title: "Login Successful",
+            description: "You have been successfully logged in.",
+            variant: "default",
+            className: "bg-accent text-accent-foreground border-accent"
+        });
 
         if (userDoc.exists()) {
             router.push("/dashboard");
