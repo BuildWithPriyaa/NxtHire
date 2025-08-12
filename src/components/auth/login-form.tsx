@@ -143,8 +143,6 @@ export function LoginForm({ userType }: LoginFormProps) {
                                 <Input 
                                     placeholder="Enter 6-digit OTP" 
                                     {...field}
-                                    value={field.value}
-                                    onChange={field.onChange}
                                 />
                             </FormControl>
                             <FormMessage />
