@@ -11,7 +11,7 @@ import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 
 
 // Mock data for active roles
@@ -31,6 +31,11 @@ type Application = {
     date: string;
     status: string;
     applicationStep?: number;
+}
+
+type UserProfile = {
+    gender?: string;
+    // other fields can be added here if needed
 }
 
 const getStatusBadge = (status: string) => {
@@ -53,20 +58,27 @@ const getStatusBadge = (status: string) => {
 
 export default function DashboardPage() {
   const [myApplications, setMyApplications] = useState<Application[]>([]);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  const fetchApplications = useCallback(async () => {
+  const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
-        setIsLoading(false);
-        // Maybe redirect to login if no phone number is found
         router.push("/login");
         return;
     }
 
     try {
+        // Fetch user profile
+        const userDocRef = doc(db, "nxthire-users", userPhone);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists()) {
+            setUserProfile(userDoc.data() as UserProfile);
+        }
+
+        // Fetch applications
         const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone));
         const querySnapshot = await getDocs(q);
         const apps: Application[] = [];
@@ -83,16 +95,15 @@ export default function DashboardPage() {
         });
         setMyApplications(apps);
     } catch (error) {
-        console.error("Error fetching applications: ", error);
-        // Handle error, e.g., show a toast message
+        console.error("Error fetching dashboard data: ", error);
     } finally {
         setIsLoading(false);
     }
   }, [router]);
 
   useEffect(() => {
-    fetchApplications();
-  }, [fetchApplications]);
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   const handleApplicationClick = (roleId: string) => {
     router.push(`/application/${roleId}`);
@@ -163,6 +174,28 @@ export default function DashboardPage() {
                     const application = myApplications.find(app => app.roleId === role.id);
                     const hasApplied = !!application;
                     const onProcess = application?.status === 'On Process';
+                    
+                    // SRO specific gender check
+                    const isSRO = role.id === 'sro-1';
+                    const isEligibleByGender = !isSRO || (userProfile?.gender === 'male');
+
+                    let buttonText = "View & Apply";
+                    let buttonDisabled = false;
+                    let buttonVariant: "default" | "secondary" = "default";
+                    let href = `/jobs/${role.id}`;
+
+                    if (!isEligibleByGender) {
+                        buttonText = "Not Eligible for this role";
+                        buttonDisabled = true;
+                        buttonVariant = "secondary";
+                    } else if (onProcess) {
+                        buttonText = "Continue Application";
+                        href = `/application/${role.id}`;
+                    } else if (hasApplied) {
+                        buttonText = "Applied";
+                        buttonDisabled = true;
+                        buttonVariant = "secondary";
+                    }
 
                     return (
                         <div key={role.id} className="rounded-lg border p-4">
@@ -171,9 +204,9 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                            <Button asChild className="mt-2 w-full" variant={hasApplied && !onProcess ? "secondary" : "default"} disabled={hasApplied && !onProcess}>
-                                <Link href={onProcess ? `/application/${role.id}` : `/jobs/${role.id}`}>
-                                    {onProcess ? "Continue Application" : (hasApplied ? "Applied" : "View & Apply")}
+                            <Button asChild className="mt-2 w-full" variant={buttonVariant} disabled={buttonDisabled}>
+                                <Link href={href}>
+                                    {buttonText}
                                 </Link>
                             </Button>
                         </div>
