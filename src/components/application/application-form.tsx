@@ -63,12 +63,41 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {})
   });
 
+  const saveApplicationProgress = (status: string) => {
+    const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
+    const applicationIndex = existingApplications.findIndex((app: any) => app.roleId === job.id);
+
+    let newApplication;
+
+    if (applicationIndex > -1) {
+        // Update existing application
+        existingApplications[applicationIndex].status = status;
+    } else {
+        // Create new application
+        newApplication = {
+            id: `app-${Date.now()}`,
+            roleId: job.id,
+            role: job.title,
+            date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+            status: status
+        };
+        existingApplications.push(newApplication);
+    }
+    
+    localStorage.setItem("myApplications", JSON.stringify(existingApplications));
+  }
+
   const processStep = async () => {
     const isValid = await trigger();
     if (!isValid) return;
 
+    if (currentStep === 0) {
+        saveApplicationProgress('Applied');
+    } else {
+        saveApplicationProgress('On Process');
+    }
+
     if (currentStep < steps.length - 1) {
-      // In a real app, you might save progress here
       setCurrentStep(currentStep + 1);
     } else {
       // Final submission
@@ -79,15 +108,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const onSubmit = (data: FormData) => {
     setIsLoading(true);
     setTimeout(() => {
-      const newApplication = {
-        id: `app-${Date.now()}`,
-        role: job.title,
-        date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-        status: 'Applied'
-      };
-      const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
-      localStorage.setItem("myApplications", JSON.stringify([...existingApplications, newApplication]));
-
+      saveApplicationProgress('Applied'); // Final status on submit can be changed if needed
       setIsLoading(false);
       toast({
         title: "Application Submitted!",

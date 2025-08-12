@@ -6,8 +6,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil } from "lucide-react";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
 
 // Mock data
 const activeRoles = [
@@ -21,6 +23,7 @@ const activeRoles = [
 
 type Application = {
     id: string;
+    roleId: string;
     role: string;
     date: string;
     status: string;
@@ -30,6 +33,8 @@ const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
         case 'applied':
              return <Badge variant="default" className="bg-blue-500 text-white hover:bg-blue-500/80"><Pencil className="mr-2 h-4 w-4" />Applied</Badge>;
+        case 'on process':
+             return <Badge variant="secondary"><ChevronsRight className="mr-2 h-4 w-4" />On Process</Badge>;
         case 'eligible':
             return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-2 h-4 w-4" />Eligible</Badge>;
         case 'ineligible':
@@ -44,6 +49,7 @@ const getStatusBadge = (status: string) => {
 
 export default function DashboardPage() {
   const [myApplications, setMyApplications] = useState<Application[]>([]);
+  const router = useRouter();
 
   useEffect(() => {
     const storedApplications = localStorage.getItem("myApplications");
@@ -51,6 +57,10 @@ export default function DashboardPage() {
       setMyApplications(JSON.parse(storedApplications));
     }
   }, []);
+
+  const handleApplicationClick = (roleId: string) => {
+    router.push(`/application/${roleId}`);
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -80,7 +90,7 @@ export default function DashboardPage() {
                     </TableHeader>
                     <TableBody>
                         {myApplications.map(app => (
-                            <TableRow key={app.id}>
+                            <TableRow key={app.id} onClick={() => handleApplicationClick(app.roleId)} className="cursor-pointer">
                                 <TableCell className="font-medium">{app.role}</TableCell>
                                 <TableCell>{app.date}</TableCell>
                                 <TableCell className="text-right">{getStatusBadge(app.status)}</TableCell>
