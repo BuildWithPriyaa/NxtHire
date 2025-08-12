@@ -378,7 +378,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       }
 
       if(currentStep === 3) { // Step 4: Video
-        return false; // Always enabled
+        return false;
       }
       
       return false;
@@ -567,8 +567,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                     </p>
                                 )}
                                 <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
-                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
-                                    {isUploading ? `Uploading...` : 'Upload & Save'}
+                                    <UploadCloud className="mr-2 h-4 w-4" />
+                                    Upload & Save
                                 </Button>
                                 {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
                             </>
@@ -581,18 +581,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                  <p className="text-sm text-muted-foreground">You may now proceed to the next step.</p>
                              </div>
                          )}
-
-                        {applicationStatus.toLowerCase() === 'in-review' && (
-                            <p className="text-sm font-medium text-destructive text-center mt-4">
-                                Your assignment is under evaluation. You can proceed to the next step once your application is marked as 'Eligible' by our team.
-                            </p>
-                        )}
                      </div>
                 )}
                 {displayedStep?.id === 5 && (
                     <div>
                         {applicationStatus.toLowerCase() === 'ineligible' ? (
-                            <div className="flex flex-col items-center justify-center h-48">
+                            <div className="flex flex-col items-center justify-center h-full">
                                 <Alert variant="destructive">
                                     <XCircle className="h-4 w-4" />
                                     <AlertTitle>Application Not Progressing</AlertTitle>
