@@ -45,10 +45,9 @@ const jobDetails = {
     ],
 };
 
-export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
+export default function JobDetailsPage({ params: { roleId } }: { params: { roleId: string } }) {
   const [hasApplied, setHasApplied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const { roleId } = params;
   
   const checkApplicationStatus = useCallback(async () => {
     setIsLoading(true);
