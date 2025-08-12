@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle, Circle, Loader2 } from "lucide-react";
+import { CheckCircle, Circle, Loader2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { Input } from "../ui/input";
 
 type Question = {
   id: string;
@@ -50,6 +51,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   
   const formSchema = z.object(
     job.questions.reduce((acc, q) => {
@@ -78,6 +80,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       return () => clearTimeout(timer);
     }
   }, [currentStep]);
+
+  const handleVideoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setVideoFile(e.target.files[0]);
+    } else {
+      setVideoFile(null);
+    }
+  }
 
   const saveApplicationProgress = (status: string) => {
     const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
@@ -146,6 +156,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       return "Save & Continue";
   }
 
+  const isContinueDisabled = () => {
+      if (isLoading) return true;
+      if (currentStep === 1 && !isStep2ContinueEnabled) return true;
+      if (currentStep === 2 && !isConsentChecked) return true;
+      if (currentStep === 3 && !videoFile) return true;
+      return false;
+  }
+
   return (
     <div className="mt-8">
       {/* Stepper */}
@@ -187,6 +205,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {currentStep === 0 && <CardDescription>Please provide your basic information.</CardDescription>}
                  {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
                  {currentStep === 2 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
+                 {currentStep === 3 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format). The AI will check for speech clarity and correctness.</CardDescription>}
               </CardHeader>
               <CardContent>
                 {currentStep === 0 && (
@@ -249,7 +268,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         <div className="space-y-4">
                            <div>
                                <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
-                                <RadioGroup defaultValue="no" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup name="field-work" defaultValue="no" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="fieldwork-yes" />
                                         <Label htmlFor="fieldwork-yes">Yes</Label>
@@ -262,7 +281,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                            </div>
                            <div>
                                <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
-                                <RadioGroup defaultValue="no" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup name="weekends" defaultValue="no" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="weekends-yes" />
                                         <Label htmlFor="weekends-yes">Yes</Label>
@@ -291,7 +310,29 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
                     </div>
                 )}
-                {currentStep > 2 && (
+                {currentStep === 3 && (
+                     <div className="flex flex-col items-center gap-6">
+                        <div className="relative w-full max-w-lg">
+                           <Input
+                             id="video-upload"
+                             type="file"
+                             accept="video/mp4"
+                             onChange={handleVideoFileChange}
+                             className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                           />
+                         </div>
+                         {videoFile && (
+                           <p className="text-sm text-muted-foreground">
+                             Selected file: {videoFile.name}
+                           </p>
+                         )}
+                         <Button type="button" disabled={!videoFile}>
+                            <UploadCloud className="mr-2 h-4 w-4" />
+                            Upload & Analyze
+                         </Button>
+                     </div>
+                )}
+                {currentStep > 3 && (
                     <div className="flex items-center justify-center h-48">
                         <p className="text-muted-foreground">This step is not yet implemented.</p>
                     </div>
@@ -301,7 +342,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  <Button 
                     type="button" 
                     onClick={processStep} 
-                    disabled={isLoading || (currentStep === 1 && !isStep2ContinueEnabled) || (currentStep === 2 && !isConsentChecked)}
+                    disabled={isContinueDisabled()}
                 >
                     {getContinueButtonText()}
                 </Button>
