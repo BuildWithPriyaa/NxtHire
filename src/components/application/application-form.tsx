@@ -39,7 +39,7 @@ const steps = [
   { id: 5, name: "Schedule Round 1" },
 ];
 
-const WEBINAR_VIDEO_ID = "s4L6-f7_p_4"; // Replace with your actual video ID
+const WEBINAR_VIDEO_ID = "zhZnH1UPk2s"; // Replace with your actual video ID
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
 
 export function ApplicationForm({ job }: ApplicationFormProps) {
@@ -225,7 +225,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         <div className="aspect-video w-full">
                            <iframe
                                 className="h-full w-full rounded-lg"
-                                src={`https://www.youtube.com/embed/${WEBINAR_VIDEO_ID}?autoplay=1`}
+                                src={`https://www.youtube.com/embed/${WEBINAR_VIDEO_ID}?autoplay=1&rel=0&modestbranding=1`}
                                 title="YouTube video player"
                                 frameBorder="0"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
