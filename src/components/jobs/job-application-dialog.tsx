@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -21,8 +22,9 @@ import { useRouter } from "next/navigation";
 type Question = {
   id: string;
   text: string;
-  type: 'radio';
+  type: 'radio' | 'select';
   options: string[];
+  required?: boolean;
 }
 
 interface JobApplicationDialogProps {
@@ -57,19 +59,22 @@ export function JobApplicationDialog({ questions }: JobApplicationDialogProps) {
       <DialogTrigger asChild>
         <Button size="lg">Proceed & Apply</Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Apply for SRO Role</DialogTitle>
           <DialogDescription>
             Please answer the following questions to complete your application.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-6 py-4">
+        <div className="grid gap-6 py-4 max-h-[60vh] overflow-y-auto pr-4">
           {questions.map((q) => (
             <div key={q.id} className="space-y-3">
-              <Label className="font-semibold">{q.text}</Label>
+              <Label className="font-semibold">
+                {q.text}
+                {q.required && <span className="text-destructive ml-1">*</span>}
+              </Label>
               {q.type === 'radio' && (
-                <RadioGroup defaultValue={q.options[0]}>
+                <RadioGroup>
                   {q.options.map(opt => (
                      <div key={opt} className="flex items-center space-x-2">
                         <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
@@ -77,6 +82,18 @@ export function JobApplicationDialog({ questions }: JobApplicationDialogProps) {
                     </div>
                   ))}
                 </RadioGroup>
+              )}
+              {q.type === 'select' && (
+                  <Select>
+                      <SelectTrigger>
+                          <SelectValue placeholder={`Select ${q.text}`} />
+                      </SelectTrigger>
+                      <SelectContent>
+                          {q.options.map(opt => (
+                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                          ))}
+                      </SelectContent>
+                  </Select>
               )}
             </div>
           ))}
