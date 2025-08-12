@@ -189,7 +189,7 @@ export function MultiStepForm() {
                             <FormControl>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select your gender" />
-                            </Trigger>
+                            </SelectTrigger>
                             </FormControl>
                             <SelectContent>
                             <SelectItem value="male">Male</SelectItem>
