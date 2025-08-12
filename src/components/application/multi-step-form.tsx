@@ -76,7 +76,7 @@ export function MultiStepForm() {
   return (
     <Card className="shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl">Candidate Application</CardTitle>
+        <CardTitle className="text-2xl">Candidate Details</CardTitle>
         <CardDescription>
           Please fill in your basic information.
         </CardDescription>
@@ -181,7 +181,7 @@ export function MultiStepForm() {
             <CardFooter className="flex justify-end p-0 pt-6">
                 <Button type="submit" disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Submit Application
+                    Proceed
                 </Button>
             </CardFooter>
           </form>
