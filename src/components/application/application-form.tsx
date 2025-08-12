@@ -135,6 +135,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const isExperienced = watch("fresherOrExperienced") === "Experienced";
   const applicationStatus = applicationData?.status || "";
   const rejectionReason = applicationData?.rejectionReason || "";
+  const isApplicationIneligible = applicationStatus.toLowerCase() === 'ineligible';
 
 
   const fetchApplicationProgress = useCallback(async () => {
@@ -308,7 +309,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }, [job.id, job.title, router, toast, applicationId, applicationData]);
 
   const processStep = async () => {
-    if (applicationStatus.toLowerCase() === 'ineligible') return;
+    if (isApplicationIneligible) return;
     setIsSubmitting(true);
     try {
         if (currentStep === 0) { // Step 1: Basic Details
@@ -353,12 +354,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
             } else {
                 const reason = "Candidate did not consent to all terms.";
                 await saveApplicationProgress('Ineligible', 2, { ...dataToSave, rejectionReason: reason });
-                toast({
-                    title: "Application Ineligible",
-                    description: "You must agree to all terms to proceed.",
-                    variant: "destructive",
-                    duration: 5000,
-                });
             }
         } else if (currentStep === 3) { // Step 4: Video
             await saveApplicationProgress('In-Review', 4, { videoUrl });
@@ -387,7 +382,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isSubmitting || applicationStatus.toLowerCase() === 'ineligible') return true;
+      if (isSubmitting || isApplicationIneligible) return true;
       
       if(currentStep === 1) { // Step 2: Webinar
         return !isStep2ContinueEnabled;
@@ -425,17 +420,17 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-full border-2",
                   index <= currentStep ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground text-muted-foreground",
-                  applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep ? "border-destructive bg-destructive" : ""
+                  isApplicationIneligible && index >= currentStep ? "border-destructive bg-destructive" : ""
                 )}
               >
-                {applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep ? <XCircle className="h-5 w-5" /> : (index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>)}
+                {isApplicationIneligible && index >= currentStep ? <XCircle className="h-5 w-5" /> : (index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>)}
               </div>
               <p className={cn("mt-2 text-sm text-center", index <= currentStep ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {step.name}
               </p>
             </div>
             {index < steps.length - 1 && (
-              <div className={cn("flex-1 border-t-2", index < currentStep ? "border-primary" : "border-muted-foreground", applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep -1 ? "border-destructive" : "")}></div>
+              <div className={cn("flex-1 border-t-2", index < currentStep ? "border-primary" : "border-muted-foreground", isApplicationIneligible && index >= currentStep -1 ? "border-destructive" : "")}></div>
             )}
           </div>
         ))}
@@ -460,7 +455,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 && currentStep < 3 ? (
+                {isApplicationIneligible && currentStep === 0 ? (
                     <Alert variant="destructive">
                         <XCircle className="h-4 w-4" />
                         <AlertTitle>Application Not Progressing</AlertTitle>
@@ -540,7 +535,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         <div className="space-y-4">
                            <div>
                                <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
-                                <RadioGroup value={fieldWorkAnswer} onValueChange={setFieldWorkAnswer} name="field-work" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup value={fieldWorkAnswer} onValueChange={setFieldWorkAnswer} name="field-work" className="flex items-center space-x-4 mt-2" disabled={isApplicationIneligible}>
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="fieldwork-yes" />
                                         <Label htmlFor="fieldwork-yes">Yes</Label>
@@ -553,7 +548,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                            </div>
                            <div>
                                <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
-                                <RadioGroup value={weekendsAnswer} onValueChange={setWeekendsAnswer} name="weekends" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup value={weekendsAnswer} onValueChange={setWeekendsAnswer} name="weekends" className="flex items-center space-x-4 mt-2" disabled={isApplicationIneligible}>
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="weekends-yes" />
                                         <Label htmlFor="weekends-yes">Yes</Label>
@@ -567,7 +562,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
 
                         <div className="items-top flex space-x-2 rounded-md border p-4">
-                            <Checkbox id="consent-checkbox" checked={isConsentChecked} onCheckedChange={(checked) => setIsConsentChecked(!!checked)} />
+                            <Checkbox id="consent-checkbox" checked={isConsentChecked} onCheckedChange={(checked) => setIsConsentChecked(!!checked)} disabled={isApplicationIneligible} />
                             <div className="grid gap-1.5 leading-none">
                                 <label
                                 htmlFor="consent-checkbox"
@@ -580,6 +575,20 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                 </p>
                             </div>
                         </div>
+
+                        {isApplicationIneligible && (
+                             <Alert variant="destructive">
+                                <XCircle className="h-4 w-4" />
+                                <AlertTitle>Application Not Progressing</AlertTitle>
+                                <AlertDescription>
+                                    We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+                                    {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                                    <Button asChild variant="secondary" className="mt-4">
+                                        <Link href="/dashboard">Back to Dashboard</Link>
+                                    </Button>
+                                </AlertDescription>
+                            </Alert>
+                        )}
                     </div>
                 )}
                 {displayedStep?.id === 4 && (
@@ -665,5 +674,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
