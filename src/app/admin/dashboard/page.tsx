@@ -185,7 +185,7 @@ export default function AdminDashboardPage() {
                     </TableRow>
                   ) : (
                     applications.map((app) => {
-                      const isEligibleForReview = app.applicationStep >= 4;
+                      const isReadyForReview = app.applicationStep >= 4;
                       return (
                         <TableRow key={app.id}>
                         <TableCell className="font-medium">{app.name}</TableCell>
@@ -211,14 +211,14 @@ export default function AdminDashboardPage() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem 
                                   onClick={() => updateApplicationStatus(app.id, 'Eligible')}
-                                  disabled={!isEligibleForReview || app.status.toLowerCase() !== 'in-review'}
+                                  disabled={!isReadyForReview}
                                 >
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Mark as Eligible
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
                                   onClick={() => handleOpenIneligibleDialog(app.id)}
-                                  disabled={!isEligibleForReview || app.status.toLowerCase() !== 'in-review'}
+                                  disabled={!isReadyForReview}
                                 >
                                     <XCircle className="mr-2 h-4 w-4" />
                                     Mark as Ineligible
