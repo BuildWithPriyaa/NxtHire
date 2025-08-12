@@ -12,7 +12,7 @@ export default function LoginPage() {
               <Building2 className="h-8 w-8" />
             </div>
             <CardTitle className="text-3xl font-bold tracking-tight">
-              SRO Portal
+              NxtHire
             </CardTitle>
             <CardDescription className="text-muted-foreground">
               Sign in to access your applications

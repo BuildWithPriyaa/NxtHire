@@ -10,7 +10,7 @@ export function Header() {
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Building2 className="h-6 w-6 text-primary" />
-          <span className="text-xl font-bold">SRO Portal</span>
+          <span className="text-xl font-bold">NxtHire</span>
         </Link>
         <UserNav />
       </div>
