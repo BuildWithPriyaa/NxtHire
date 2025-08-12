@@ -2,7 +2,7 @@
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase, XCircle, Cake, Mail, Phone, Home, VenetianMask, Footprints } from "lucide-react";
+import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase, XCircle, Cake, Mail, Phone, Home, VenetianMask, Footprints, MessageSquareWarning } from "lucide-react";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -16,7 +16,7 @@ type ApplicationData = {
 };
 
 type UserData = {
-    [key: string]: any;
+    [key:string]: any;
 };
 
 type CombinedData = {
@@ -100,11 +100,12 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
     const { application, user } = data;
     const applicationQuestions = Object.keys(application).filter(key => 
         ![
-            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent'
+            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent', 'rejectionReason'
         ].includes(key)
     );
     
     const currentStep = steps[application.applicationStep] || null;
+    const isInelegible = application.status?.toLowerCase() === 'ineligible';
 
     return (
         <div className="flex min-h-screen flex-col bg-background">
@@ -174,14 +175,20 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
                                 <CardContent className="space-y-3 text-sm">
                                     <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Role:</span> <span>{application.role}</span></div>
                                     <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Applied on:</span> <span>{application.date}</span></div>
-                                    <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Status:</span> <Badge variant="secondary">{application.status}</Badge></div>
-                                    {currentStep && (
+                                    <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Status:</span> <Badge variant={isInelegible ? 'destructive' : 'secondary'}>{application.status}</Badge></div>
+                                    {currentStep && !isInelegible && (
                                         <div className="flex justify-between items-center">
                                             <span className="font-semibold text-muted-foreground">Current Step:</span>
                                             <Badge variant="outline" className="flex items-center gap-1.5">
                                                 <Footprints className="h-3.5 w-3.5" />
                                                 <span>{currentStep.name}</span>
                                             </Badge>
+                                        </div>
+                                    )}
+                                     {isInelegible && application.rejectionReason && (
+                                        <div className="space-y-2 pt-2">
+                                            <span className="font-semibold text-muted-foreground flex items-center gap-1.5"><MessageSquareWarning className="h-4 w-4"/>Reason for Rejection:</span>
+                                            <p className="text-destructive-foreground bg-destructive p-2 rounded-md">{application.rejectionReason}</p>
                                         </div>
                                     )}
                                 </CardContent>
@@ -253,3 +260,5 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
         </div>
     );
 }
+
+    
