@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, ChangeEvent, useCallback } from "react";
+import { useState, useEffect, ChangeEvent, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,8 +17,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
-import { db } from "@/lib/firebase";
+import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { Progress } from "../ui/progress";
 
 type Question = {
   id: string;
@@ -47,8 +49,6 @@ const steps = [
 const WEBINAR_VIDEO_ID = "zhZnH1UPk2s";
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
 
-const experienceQuestionIds = ["yearsOfExperience", "edTechExperience", "currentCTC", "previousResponsibility"];
-
 // Mock Data for the job - in a real app, this would be fetched
 const jobDetails = {
     id: "sro-1",
@@ -60,7 +60,7 @@ const jobDetails = {
         { id: "hasLaptop", text: "Do You Have Laptop", type: "select", options: ["Yes", "No"], required: true },
         { id: "isTravelOk", text: "You’ll travel to 12th-grade schools, meet principals, and take sessions for students. Are you okay with that?", type: "select", options: ["Yes", "No"], required: true },
         { id: "joiningTime", text: "How Soon Can You Join Us", type: "select", options: ["Immediate", "15 Days", "30 Days", "More Than a Month"], required: true },
-        { id: "fresherOrExperienced", text: "Are you a fresher or experienced?", type: "radio", options: ["Fresher", "Experienced"], required: false },
+        { id: "fresherOrExperienced", text: "Are you a fresher or experienced?", type: "radio", options: ["Fresher", "Experienced"], required: true },
         { id: "yearsOfExperience", text: "How many years of experience do you have?", type: "select", options: ["0", "1", "1-2", "2-3", "3-4", "4-5", "5+"], required: true },
         { id: "edTechExperience", text: "Years of Experience in Ed-tech Industry", type: "select", options: ["0", "1", "1-2", "2-3", "3-4", "4-5", "5+"], required: true },
         { id: "currentCTC", text: "Current CTC", type: "select", options: ["1-3 LPA", "3-5 LPA", "6-7 LPA", "7+ LPA"], required: true },
@@ -68,12 +68,16 @@ const jobDetails = {
     ]
 };
 
+const experienceQuestionIds = ["yearsOfExperience", "edTechExperience", "currentCTC", "previousResponsibility"];
+
+
 function createFormSchema(questions: Question[]) {
   const schemaObject = questions.reduce((acc, q) => {
       let schema: z.ZodType<any, any> = z.string();
 
+      // Only non-experience questions are marked as required initially
       if (q.required && !experienceQuestionIds.includes(q.id)) {
-        schema = schema.min(1, "Required");
+        schema = schema.min(1, `${q.text} is required.`);
       } else {
         schema = schema.optional();
       }
@@ -89,7 +93,7 @@ function createFormSchema(questions: Question[]) {
                     ctx.addIssue({
                         code: z.ZodIssueCode.custom,
                         path: [id],
-                        message: "Required",
+                        message: `Required`,
                     });
                 }
             }
@@ -110,6 +114,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+
 
   const { control, handleSubmit, trigger, watch, formState: { errors }, setValue } = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -137,6 +145,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
         if (appData.applicationStep) {
           setCurrentStep(appData.applicationStep);
+        }
+        if (appData.videoUrl) {
+          setVideoUrl(appData.videoUrl);
         }
 
         // Pre-fill form with saved data
@@ -171,13 +182,64 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
   const handleVideoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      setVideoFile(e.target.files[0]);
+      const file = e.target.files[0];
+       if (file.size > 50 * 1024 * 1024) { // 50MB limit
+        toast({
+          title: "File Too Large",
+          description: "Please upload a video smaller than 50MB.",
+          variant: "destructive",
+        });
+        setVideoFile(null);
+      } else {
+        setVideoFile(file);
+        setVideoUrl(null);
+      }
     } else {
       setVideoFile(null);
     }
   }
 
-  const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Partial<FormData>) => {
+  const handleVideoUpload = async () => {
+    const userPhone = localStorage.getItem("userPhone");
+    if (!videoFile || !applicationId || !userPhone) {
+        toast({ title: "Error", description: "No file selected or application not found.", variant: "destructive" });
+        return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    try {
+        const storageRef = ref(storage, `videos/${userPhone}_${job.id}_${new Date().getTime()}`);
+        const uploadTask = await uploadBytes(storageRef, videoFile);
+        
+        // Mock progress
+        const interval = setInterval(() => {
+            setUploadProgress(prev => {
+                if (prev >= 95) {
+                    clearInterval(interval);
+                    return 95;
+                }
+                return prev + 10;
+            })
+        }, 200);
+
+        const downloadURL = await getDownloadURL(uploadTask.ref);
+        clearInterval(interval);
+        setUploadProgress(100);
+
+        await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL });
+        setVideoUrl(downloadURL);
+        toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
+    } catch(error) {
+        console.error("Error uploading video: ", error);
+        toast({ title: "Upload Failed", description: "Could not upload your video. Please try again.", variant: "destructive" });
+    } finally {
+        setIsUploading(false);
+    }
+  }
+
+  const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Record<string, any>) => {
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
         toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
@@ -215,6 +277,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         const isValid = await trigger();
         if (!isValid) {
             setIsLoading(false);
+            toast({ title: "Incomplete Form", description: "Please fill all required fields.", variant: "destructive"})
             return;
         }
         handleSubmit(async (data) => {
@@ -256,7 +319,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const onSubmit = (data: FormData) => {
-    console.log("Form data capture for step 1:", data);
+    // This is handled in processStep
   };
   
   const getContinueButtonText = () => {
@@ -267,10 +330,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isLoading) return true;
+      if (isLoading || isUploading) return true;
       if (currentStep === 1 && !isStep2ContinueEnabled) return true;
       if (currentStep === 2 && !isConsentChecked) return true;
-      if (currentStep === 3 && !videoFile) return true;
+      if (currentStep === 3 && !videoUrl) return true;
       return false;
   }
 
@@ -315,7 +378,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {currentStep === 0 && <CardDescription>Please provide your basic information.</CardDescription>}
                  {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
                  {currentStep === 2 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
-                 {currentStep === 3 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format). The AI will check for speech clarity and correctness.</CardDescription>}
+                 {currentStep === 3 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). The AI will check for speech clarity and correctness.</CardDescription>}
               </CardHeader>
               <CardContent>
                 {currentStep === 0 && (
@@ -328,7 +391,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                           <div key={q.id} className={cn("space-y-2", q.id === 'fresherOrExperienced' ? 'md:col-span-2' : '')}>
                              <Label className="font-semibold">
                                 {q.text}
-                                {q.required && !experienceQuestionIds.includes(q.id) && <span className="text-destructive ml-1">*</span>}
+                                {(q.required && q.id !== 'fresherOrExperienced' && !experienceQuestionIds.includes(q.id)) && <span className="text-destructive ml-1">*</span>}
                                 {isExperienced && experienceQuestionIds.includes(q.id) && <span className="text-destructive ml-1">*</span>}
                             </Label>
                             <Controller
@@ -428,24 +491,39 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 )}
                 {currentStep === 3 && (
                      <div className="flex flex-col items-center gap-6">
-                        <div className="relative w-full max-w-lg">
-                           <Input
-                             id="video-upload"
-                             type="file"
-                             accept="video/mp4"
-                             onChange={handleVideoFileChange}
-                             className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                           />
-                         </div>
-                         {videoFile && (
-                           <p className="text-sm text-muted-foreground">
-                             Selected file: {videoFile.name}
-                           </p>
+                         {!videoUrl && (
+                            <>
+                                <div className="relative w-full max-w-lg">
+                                    <Input
+                                        id="video-upload"
+                                        type="file"
+                                        accept="video/mp4"
+                                        onChange={handleVideoFileChange}
+                                        className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                                        disabled={isUploading}
+                                    />
+                                </div>
+                                {videoFile && !isUploading && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Selected file: {videoFile.name}
+                                    </p>
+                                )}
+                                <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+                                    {isUploading ? `Uploading...` : 'Upload & Save'}
+                                </Button>
+                                {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
+                            </>
                          )}
-                         <Button type="button" disabled={!videoFile}>
-                            <UploadCloud className="mr-2 h-4 w-4" />
-                            Upload & Analyze
-                         </Button>
+
+                         {videoUrl && (
+                             <div className="flex flex-col items-center gap-4">
+                                 <CheckCircle className="h-16 w-16 text-accent" />
+                                 <p className="text-center font-semibold">Video Uploaded Successfully!</p>
+                                 <p className="text-sm text-muted-foreground">You can now proceed to the next step.</p>
+                             </div>
+                         )}
+
                      </div>
                 )}
                 {currentStep > 3 && (
