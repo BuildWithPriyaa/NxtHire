@@ -261,7 +261,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            // After upload, set status to In-Review and stay on step 3 (index) which is Step 4 (ID)
             await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
@@ -646,3 +645,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
