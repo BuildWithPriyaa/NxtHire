@@ -1,6 +1,6 @@
 import { LoginForm } from "@/components/auth/login-form";
+import { Logo } from "@/components/logo";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Building2 } from "lucide-react";
 
 export default function LoginPage() {
   return (
@@ -8,11 +8,11 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <Card className="shadow-lg">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Building2 className="h-8 w-8" />
+            <div className="mx-auto mb-4">
+              <Logo />
             </div>
             <CardTitle className="text-3xl font-bold tracking-tight">
-              NxtHire
+              Welcome
             </CardTitle>
             <CardDescription className="text-muted-foreground">
               Sign in to access your applications
