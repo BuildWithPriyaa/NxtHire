@@ -49,14 +49,6 @@ export function MultiStepForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [userPhone, setUserPhone] = useState("");
 
-  useEffect(() => {
-    const phone = localStorage.getItem("userPhone");
-    if (phone) {
-        setUserPhone(phone);
-        form.setValue("phone", phone);
-    }
-  }, []);
-
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -68,10 +60,18 @@ export function MultiStepForm() {
     },
   });
   
+  useEffect(() => {
+    const phone = localStorage.getItem("userPhone");
+    if (phone) {
+        setUserPhone(phone);
+        form.setValue("phone", phone);
+    }
+  }, [form]);
+
   const onSubmit = async (values: FormData) => {
     setIsLoading(true);
     try {
-      await setDoc(doc(db, "candidates", values.phone), {
+      await setDoc(doc(db, "nxthire-users", values.phone), {
         ...values,
         dob: values.dob.toISOString(),
       });
@@ -187,7 +187,7 @@ export function MultiStepForm() {
                             <FormControl>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select your gender" />
-                            </SelectTrigger>
+                            </Trigger>
                             </FormControl>
                             <SelectContent>
                             <SelectItem value="male">Male</SelectItem>
