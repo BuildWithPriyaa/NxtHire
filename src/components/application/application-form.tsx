@@ -57,35 +57,37 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
-  
-  const isExperienced = watch("fresherOrExperienced") === "Experienced";
 
-  const formSchema = z.object(
-    job.questions.reduce((acc, q) => {
-      let schema: z.ZodType<any, any> = z.string().optional();
-
-      // Make experience questions required only if 'Experienced' is selected
-      if (experienceQuestionIds.includes(q.id)) {
-        if (isExperienced) {
-          schema = z.string().min(1, "Required");
-        }
-      } else if (q.required) {
-        schema = z.string().min(1, "Required");
-      }
-      
-      acc[q.id] = schema;
-      return acc;
-    }, {} as Record<string, z.ZodType<any, any>>)
-  );
-
-  type FormData = z.infer<typeof formSchema>;
-
-  const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(formSchema),
+  const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm<z.infer<ReturnType<typeof createFormSchema>>>({
+    resolver: zodResolver(createFormSchema(watch)),
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {}),
     mode: "onChange" // Validate on change to remove errors immediately
   });
 
+  const isExperienced = watch("fresherOrExperienced") === "Experienced";
+    
+  function createFormSchema(watch: any) {
+    const isExperienced = watch("fresherOrExperienced") === "Experienced";
+    return z.object(
+      job.questions.reduce((acc, q) => {
+        let schema: z.ZodType<any, any> = z.string().optional();
+  
+        // Make experience questions required only if 'Experienced' is selected
+        if (experienceQuestionIds.includes(q.id)) {
+          if (isExperienced) {
+            schema = z.string().min(1, "Required");
+          }
+        } else if (q.required) {
+          schema = z.string().min(1, "Required");
+        }
+        
+        acc[q.id] = schema;
+        return acc;
+      }, {} as Record<string, z.ZodType<any, any>>)
+    );
+  }
+
+  type FormData = z.infer<ReturnType<typeof createFormSchema>>;
   
   useEffect(() => {
     if (currentStep === 1) {
@@ -412,5 +414,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
