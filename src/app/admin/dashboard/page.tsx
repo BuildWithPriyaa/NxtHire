@@ -240,7 +240,7 @@ export default function AdminDashboardPage() {
               <AlertDialogHeader>
                   <AlertDialogTitle>Reject Candidate Application?</AlertDialogTitle>
                   <AlertDialogDescription>
-                      Please provide a reason for marking this candidate as ineligible. This comment will be visible to the candidate.
+                      Are you sure you want to reject this candidate? Please provide a reason. This comment will be visible to the candidate.
                   </AlertDialogDescription>
               </AlertDialogHeader>
               <Textarea
@@ -252,7 +252,7 @@ export default function AdminDashboardPage() {
               <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction onClick={handleConfirmIneligible} disabled={!rejectionReason}>
-                      Confirm Rejection
+                      Yes, Reject Candidate
                   </AlertDialogAction>
               </AlertDialogFooter>
           </AlertDialogContent>

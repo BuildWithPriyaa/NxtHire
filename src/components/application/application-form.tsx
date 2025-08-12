@@ -261,9 +261,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 4, { videoUrl: downloadURL }, false);
+            // After upload, set status to In-Review and stay on step 3 (index) which is Step 4 (ID)
+            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
+            setVideoFile(null);
             toast({ title: "Success", description: "Video uploaded successfully! Our team will review it.", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
@@ -310,7 +312,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     if (applicationStatus.toLowerCase() === 'ineligible') return;
     setIsSubmitting(true);
     try {
-        if (currentStep === 0) {
+        if (currentStep === 0) { // Step 1: Basic Details
             const isValid = await trigger();
             if (!isValid) {
                 toast({ title: "Incomplete Form", description: "Please fill all required fields.", variant: "destructive"})
@@ -326,35 +328,25 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 await saveApplicationProgress('On Process', 1, step1Data);
                 goToNextStep();
             })();
-        } else if (currentStep === 2) {
+        } else if (currentStep === 1) { // Step 2: Webinar
+             await saveApplicationProgress('On Process', 2);
+             goToNextStep();
+        } else if (currentStep === 2) { // Step 3: Consent
              await saveApplicationProgress('On Process', 3, { 
                 fieldWork: fieldWorkAnswer, 
                 weekends: weekendsAnswer, 
                 consent: isConsentChecked 
              });
              goToNextStep();
-        } else if (currentStep === 3) {
-            // This is step 4 (video upload).
-            // Logic is handled by video upload now.
-            // The continue button will now check for 'Eligible' status
+        } else if (currentStep === 3) { // Step 4: Video
              if (applicationStatus.toLowerCase() === 'eligible') {
                  await saveApplicationProgress('Eligible', 4);
                  goToNextStep();
              } else {
                 toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
             }
-        } else if (currentStep === 4) {
-             if (applicationStatus.toLowerCase() === 'eligible') {
-                 await saveApplicationProgress('Eligible', 5);
-                 goToNextStep();
-             } else {
-                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
-            }
-        } else if (currentStep === steps.length -1) {
-            await finalSubmit();
-        } else {
-            await saveApplicationProgress('On Process', currentStep + 1);
-            goToNextStep();
+        } else if (currentStep === 4) { // Step 5: Schedule
+             await finalSubmit();
         }
     } catch (error) {
         // Error is already toasted in saveApplicationProgress
@@ -388,7 +380,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       if (isSubmitting) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
       const stepInfo = steps[currentStep];
       if (!stepInfo) return "Save & Continue";
-      if (stepInfo.id === 5) return "Confirm & Submit";
+      if (stepInfo.id === 5) return "Confirm & Submit Application";
       if (stepInfo.id === 3) return "Agree & Continue";
       return "Save & Continue";
   }
@@ -399,7 +391,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       if (!stepInfo) return true;
       if (stepInfo.id === 2 && !isStep2ContinueEnabled) return true;
       if (stepInfo.id === 3 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
-      if (stepInfo.id === 4 && (applicationStatus.toLowerCase() !== 'eligible' || !videoUrl)) return true;
+       // For step 4 (video), disable continue if no video OR if status is not 'Eligible'
+      if (stepInfo.id === 4 && (!videoUrl || applicationStatus.toLowerCase() !== 'eligible')) return true;
       return false;
   }
 
@@ -637,7 +630,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               </CardContent>
               { displayedStep && (
                 <CardFooter className="flex justify-end">
-                  { (displayedStep.id !== 4 || applicationStatus.toLowerCase() === 'eligible') &&
                     <Button 
                         type="button" 
                         onClick={processStep} 
@@ -645,7 +637,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     >
                         {getContinueButtonText()}
                     </Button>
-                  }
                 </CardFooter>
               )}
             </form>
@@ -655,5 +646,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
