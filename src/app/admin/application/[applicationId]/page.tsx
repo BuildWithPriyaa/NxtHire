@@ -2,7 +2,7 @@
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase } from "lucide-react";
+import { ArrowLeft, User, FileText, Video, Check, CircleHelp, Briefcase, XCircle } from "lucide-react";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
