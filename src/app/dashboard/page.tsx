@@ -112,18 +112,23 @@ export default function DashboardPage() {
                   <CardDescription>Explore open positions and apply.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {activeRoles.map(role => (
-                    <div key={role.id} className="rounded-lg border p-4">
-                      <h3 className="font-semibold">{role.title}</h3>
-                      <p className="text-sm text-muted-foreground">{role.location}</p>
-                      <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
-                        {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
-                      </ul>
-                      <Button asChild className="mt-2 w-full">
-                        <Link href={`/jobs/${role.id}`}>View & Apply</Link>
-                      </Button>
-                    </div>
-                  ))}
+                  {activeRoles.map(role => {
+                    const hasApplied = myApplications.some(app => app.roleId === role.id);
+                    return (
+                        <div key={role.id} className="rounded-lg border p-4">
+                            <h3 className="font-semibold">{role.title}</h3>
+                            <p className="text-sm text-muted-foreground">{role.location}</p>
+                            <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
+                                {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
+                            </ul>
+                            <Button asChild className="mt-2 w-full" variant={hasApplied ? "secondary" : "default"}>
+                                <Link href={hasApplied ? `/application/${role.id}` : `/jobs/${role.id}`}>
+                                    {hasApplied ? "Applied" : "View & Apply"}
+                                </Link>
+                            </Button>
+                        </div>
+                    );
+                  })}
                 </CardContent>
               </Card>
             </div>

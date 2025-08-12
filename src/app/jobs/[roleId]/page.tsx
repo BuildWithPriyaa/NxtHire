@@ -1,9 +1,20 @@
+"use client";
+
 import { Header } from "@/components/header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+
+type Application = {
+    id: string;
+    roleId: string;
+    role: string;
+    date: string;
+    status: string;
+}
 
 // Mock Data for the job
 const jobDetails = {
@@ -32,8 +43,18 @@ const jobDetails = {
 };
 
 export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
-  // In a real app, you'd fetch jobDetails based on params.roleId
+  const [hasApplied, setHasApplied] = useState(false);
   
+  useEffect(() => {
+    const storedApplications = localStorage.getItem("myApplications");
+    if (storedApplications) {
+      const myApplications: Application[] = JSON.parse(storedApplications);
+      if (myApplications.some(app => app.roleId === params.roleId)) {
+        setHasApplied(true);
+      }
+    }
+  }, [params.roleId]);
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -50,8 +71,8 @@ export default function JobDetailsPage({ params }: { params: { roleId: string } 
                             <CardDescription className="mt-1">{jobDetails.location} - {jobDetails.department}</CardDescription>
                         </div>
                         <div className="mt-4 flex gap-2 md:mt-0">
-                           <Button asChild size="lg">
-                             <Link href={`/application/${jobDetails.id}`}>Proceed & Apply</Link>
+                           <Button asChild size="lg" variant={hasApplied ? "secondary" : "default"}>
+                             <Link href={`/application/${jobDetails.id}`}>{hasApplied ? "Show Application" : "Proceed & Apply"}</Link>
                            </Button>
                         </div>
                     </div>
