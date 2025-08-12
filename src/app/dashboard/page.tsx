@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { Header } from "@/components/header";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock } from "lucide-react";
+
+// Mock data
+const activeRoles = [
+  {
+    id: "sro-1",
+    title: "School Resource Officer (SRO)",
+    location: "Anytown School District",
+    requirements: ["POST Certified", "3+ years experience", "Experience with youth"],
+  },
+];
+
+const myApplications = [
+    // Initially empty. Example of a filled state:
+    // { id: 'app-123', role: 'School Resource Officer', date: '2023-10-26', status: 'Eligible' }
+];
+
+const getStatusBadge = (status: string) => {
+    switch (status.toLowerCase()) {
+        case 'eligible':
+            return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-2 h-4 w-4" />Eligible</Badge>;
+        case 'ineligible':
+            return <Badge variant="destructive"><XCircle className="mr-2 h-4 w-4" />Ineligible</Badge>;
+        case 'in-review':
+            return <Badge variant="secondary"><Clock className="mr-2 h-4 w-4" />In Review</Badge>;
+        default:
+            return <Badge variant="outline">{status}</Badge>;
+    }
+}
+
+
+export default function DashboardPage() {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1 bg-background">
+        <div className="container mx-auto p-4 md:p-8">
+          <h1 className="mb-8 text-3xl font-bold tracking-tight">Your Dashboard</h1>
+          <div className="grid gap-8 lg:grid-cols-3">
+            <div className="lg:col-span-2">
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-2xl">
+                    <Briefcase className="h-6 w-6" />
+                    My Applications
+                  </CardTitle>
+                  <CardDescription>Track the status of your job applications.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    {myApplications.length === 0 && <TableCaption>You haven't applied to any jobs yet.</TableCaption>}
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Date Applied</TableHead>
+                        <TableHead className="text-right">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {myApplications.map(app => (
+                            <TableRow key={app.id}>
+                                <TableCell className="font-medium">{app.role}</TableCell>
+                                <TableCell>{app.date}</TableCell>
+                                <TableCell className="text-right">{getStatusBadge(app.status)}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </div>
+            
+            <div className="lg:col-span-1">
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-2xl">
+                    <FileText className="h-6 w-6" />
+                    Active Roles
+                  </CardTitle>
+                  <CardDescription>Explore open positions and apply.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {activeRoles.map(role => (
+                    <div key={role.id} className="rounded-lg border p-4">
+                      <h3 className="font-semibold">{role.title}</h3>
+                      <p className="text-sm text-muted-foreground">{role.location}</p>
+                      <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
+                        {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
+                      </ul>
+                      <Button asChild className="mt-2 w-full">
+                        <Link href={`/jobs/${role.id}`}>View & Apply</Link>
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
