@@ -333,6 +333,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 consent: isConsentChecked 
              });
              goToNextStep();
+        } else if (currentStep === 3) {
+            // This is step 4 (video upload).
+            // Logic is handled by video upload now.
+            // The continue button will now check for 'Eligible' status
+             if (applicationStatus.toLowerCase() === 'eligible') {
+                 await saveApplicationProgress('Eligible', 4);
+                 goToNextStep();
+             } else {
+                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
+            }
         } else if (currentStep === 4) {
              if (applicationStatus.toLowerCase() === 'eligible') {
                  await saveApplicationProgress('Eligible', 5);
@@ -389,7 +399,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       if (!stepInfo) return true;
       if (stepInfo.id === 2 && !isStep2ContinueEnabled) return true;
       if (stepInfo.id === 3 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
-      if (stepInfo.id === 4 && (applicationStatus.toLowerCase() !== 'eligible')) return true;
+      if (stepInfo.id === 4 && (applicationStatus.toLowerCase() !== 'eligible' || !videoUrl)) return true;
       return false;
   }
 
@@ -619,7 +629,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
                      </div>
                 )}
-                {displayedStep?.id > 4 && (
+                {displayedStep?.id === 5 && (
                     <div className="flex items-center justify-center h-48">
                         <p className="text-muted-foreground">This step is not yet implemented.</p>
                     </div>
@@ -645,3 +655,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
