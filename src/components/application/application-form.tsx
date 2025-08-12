@@ -40,7 +40,7 @@ const steps = [
   { id: 5, name: "Schedule Round 1" },
 ];
 
-const WEBINAR_VIDEO_ID = "zhZnH1UPk2s"; // Replace with your actual video ID
+const WEBINAR_VIDEO_ID = "zhZnH1UPk2s";
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
 
 export function ApplicationForm({ job }: ApplicationFormProps) {
@@ -246,10 +246,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 )}
                 {currentStep === 2 && (
                     <div className="space-y-8">
-                        <RadioGroup defaultValue="no" className="space-y-4">
+                        <div className="space-y-4">
                            <div>
-                                <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
-                                <div className="flex items-center space-x-4 mt-2">
+                               <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
+                                <RadioGroup defaultValue="no" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="fieldwork-yes" />
                                         <Label htmlFor="fieldwork-yes">Yes</Label>
@@ -258,11 +258,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                         <RadioGroupItem value="no" id="fieldwork-no" />
                                         <Label htmlFor="fieldwork-no">No</Label>
                                     </div>
-                                </div>
+                                </RadioGroup>
                            </div>
                            <div>
-                                <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
-                                <div className="flex items-center space-x-4 mt-2">
+                               <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
+                                <RadioGroup defaultValue="no" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="weekends-yes" />
                                         <Label htmlFor="weekends-yes">Yes</Label>
@@ -271,9 +271,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                         <RadioGroupItem value="no" id="weekends-no" />
                                         <Label htmlFor="weekends-no">No</Label>
                                     </div>
-                                </div>
+                                </RadioGroup>
                            </div>
-                        </RadioGroup>
+                        </div>
 
                         <div className="items-top flex space-x-2 rounded-md border p-4">
                             <Checkbox id="consent-checkbox" onCheckedChange={(checked) => setIsConsentChecked(!!checked)} />
