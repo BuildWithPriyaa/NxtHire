@@ -239,14 +239,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
   const handleVideoUpload = async () => {
     const userPhone = localStorage.getItem("userPhone");
-    if (!videoFile || !applicationId || !userPhone) {
-        toast({ title: "Error", description: "No file selected or application not found.", variant: "destructive" });
+    if (!videoFile || !userPhone) {
+        toast({ title: "Error", description: "No file selected or user not found.", variant: "destructive" });
         return;
     }
 
     setIsUploading(true);
     setUploadProgress(0);
-
+    
     const storageRef = ref(storage, `videos/${userPhone}_${job.id}_${new Date().getTime()}`);
     const uploadTask = uploadBytesResumable(storageRef, videoFile);
 
@@ -258,14 +258,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         (error) => {
             console.error("Error uploading video: ", error);
             toast({ title: "Upload Failed", description: "Could not upload your video. Please try again.", variant: "destructive" });
-            setIsUploading(false);
+            setIsUploading(false); // Re-enable button on error
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
+            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL });
             setVideoUrl(downloadURL);
             setVideoFile(null);
-            setIsUploading(false);
+            setIsUploading(false); // Re-enable button on success
             toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
@@ -324,8 +324,19 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     return acc;
                 }, {} as Record<string, any>);
                 
-                await saveApplicationProgress('On Process', 1, step1Data);
-                goToNextStep();
+                if (data.hasLaptop === 'No' || data.hasTwoWheeler === 'No') {
+                     const reason = "Laptop and two-wheeler are mandatory.";
+                     await saveApplicationProgress('Ineligible', 0, { ...step1Data, rejectionReason: reason });
+                     toast({
+                         title: "Application Ineligible",
+                         description: reason,
+                         variant: "destructive",
+                         duration: 5000,
+                     });
+                } else {
+                    await saveApplicationProgress('On Process', 1, step1Data);
+                    goToNextStep();
+                }
             })();
         } else if (currentStep === 1) { // Step 2: Webinar
              await saveApplicationProgress('On Process', 2);
@@ -341,9 +352,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
             await saveApplicationProgress('In-Review', 4, { videoUrl });
             goToNextStep();
         } else if (currentStep === 4) { // Step 5: Schedule
-            // This is handled by external logic/UI for now.
             if (applicationStatus.toLowerCase() === 'eligible') {
-                goToNextStep();
+                 await saveApplicationProgress('Eligible', 5);
+                 goToNextStep();
+             } else {
+                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
             }
         }
     } catch (error) {
@@ -380,7 +393,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       }
       
       if(currentStep === 3) { // Step 4: Video
-        return false; // Always enabled
+        return false;
       }
       
       return false;
@@ -406,17 +419,18 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               <div
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-full border-2",
-                  index <= currentStep ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground text-muted-foreground"
+                  index <= currentStep ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground text-muted-foreground",
+                  applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep ? "border-destructive bg-destructive" : ""
                 )}
               >
-                {index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>}
+                {applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep ? <XCircle className="h-5 w-5" /> : (index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>)}
               </div>
               <p className={cn("mt-2 text-sm text-center", index <= currentStep ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {step.name}
               </p>
             </div>
             {index < steps.length - 1 && (
-              <div className={cn("flex-1 border-t-2", index < currentStep ? "border-primary" : "border-muted-foreground")}></div>
+              <div className={cn("flex-1 border-t-2", index < currentStep ? "border-primary" : "border-muted-foreground", applicationStatus.toLowerCase() === 'ineligible' && index >= currentStep -1 ? "border-destructive" : "")}></div>
             )}
           </div>
         ))}
@@ -441,6 +455,17 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
+                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 ? (
+                    <Alert variant="destructive">
+                        <XCircle className="h-4 w-4" />
+                        <AlertTitle>Application Not Progressing</AlertTitle>
+                        <AlertDescription>
+                            We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+                            {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                <>
                 {displayedStep?.id === 1 && (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {job.questions.map(q => {
@@ -569,7 +594,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                     </p>
                                 )}
                                 <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
-                                    <UploadCloud className="mr-2 h-4 w-4" />
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
                                     Upload & Save
                                 </Button>
                                 {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
@@ -611,8 +636,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         )}
                     </div>
                 )}
+                </>
+                )}
               </CardContent>
-              { displayedStep && displayedStep.id < 5 && (
+              { displayedStep && displayedStep.id < 5 && applicationStatus.toLowerCase() !== 'ineligible' && (
                 <CardFooter className="flex justify-end">
                     <Button 
                         type="button" 
@@ -630,3 +657,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
