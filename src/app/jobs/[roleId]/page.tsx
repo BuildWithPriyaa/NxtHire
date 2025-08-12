@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Header } from "@/components/header";
@@ -47,6 +48,7 @@ const jobDetails = {
 export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
   const [hasApplied, setHasApplied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const { roleId } = params;
   
   const checkApplicationStatus = useCallback(async () => {
     setIsLoading(true);
@@ -55,13 +57,13 @@ export default function JobDetailsPage({ params }: { params: { roleId: string } 
       const q = query(
         collection(db, "nxthire-applications"),
         where("userId", "==", userPhone),
-        where("roleId", "==", params.roleId)
+        where("roleId", "==", roleId)
       );
       const querySnapshot = await getDocs(q);
       setHasApplied(!querySnapshot.empty);
     }
     setIsLoading(false);
-  }, [params.roleId]);
+  }, [roleId]);
 
   useEffect(() => {
     checkApplicationStatus();
