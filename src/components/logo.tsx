@@ -1,8 +1,10 @@
+import { Building2 } from "lucide-react";
+
 export function Logo() {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-2xl font-bold text-blue-600">NXT</span>
-      <span className="text-2xl font-semibold text-gray-700">HIRE</span>
+      <Building2 className="h-6 w-6 text-primary" />
+      <span className="text-xl font-bold tracking-tight">NxtHire</span>
     </div>
   );
 }
