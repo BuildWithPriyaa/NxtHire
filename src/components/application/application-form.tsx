@@ -47,6 +47,8 @@ const steps = [
 const WEBINAR_VIDEO_ID = "zhZnH1UPk2s";
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
 
+const experienceQuestionIds = ["yearsOfExperience", "edTechExperience", "currentCTC", "previousResponsibility"];
+
 export function ApplicationForm({ job }: ApplicationFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -58,7 +60,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   
   const formSchema = z.object(
     job.questions.reduce((acc, q) => {
-      if (q.required) {
+      // Make experience questions optional in the schema initially
+      if (q.required && !experienceQuestionIds.includes(q.id)) {
         acc[q.id] = z.string().min(1, "Required");
       } else {
         acc[q.id] = z.string().optional();
@@ -69,10 +72,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
   type FormData = z.infer<typeof formSchema>;
 
-  const { control, handleSubmit, trigger, formState: { errors } } = useForm<FormData>({
+  const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {})
   });
+
+  const isExperienced = watch("fresherOrExperienced") === "Experienced";
   
   useEffect(() => {
     if (currentStep === 1) {
@@ -92,7 +97,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
 
-  const saveApplicationProgress = useCallback(async (status: string, answers?: FormData) => {
+  const saveApplicationProgress = useCallback(async (status: string, data?: FormData) => {
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
         toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
@@ -110,16 +115,13 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
           role: job.title,
           date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
           status: status,
-          ...(answers || {}),
+          ...(data || {}),
         };
 
         if (querySnapshot.empty) {
-            // Create new application
             await addDoc(collection(db, "nxthire-applications"), applicationData);
         } else {
-            // Update existing application
             const docId = querySnapshot.docs[0].id;
-            // When updating, we merge with existing data but overwrite status and new answers.
             const existingData = querySnapshot.docs[0].data();
             await updateDoc(doc(db, "nxthire-applications", docId), {
                 ...existingData,
@@ -133,21 +135,17 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }, [job.id, job.title, router, toast]);
 
   const processStep = async () => {
-    // For step 1 (index 0), validate and save form data
     if (currentStep === 0) {
       const isValid = await trigger();
       if (!isValid) return;
-      // The `handleSubmit` wrapper ensures `data` is the latest form state
       handleSubmit((data) => saveApplicationProgress('Applied', data))();
     } else {
-        // For other steps, just update the status
         saveApplicationProgress('On Process');
     }
 
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      // Final submission logic
       finalSubmit();
     }
   };
@@ -155,7 +153,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const finalSubmit = () => {
     setIsLoading(true);
     setTimeout(() => {
-      saveApplicationProgress('Applied'); // Final status
+      saveApplicationProgress('Applied');
       setIsLoading(false);
       toast({
         title: "Application Submitted!",
@@ -168,8 +166,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const onSubmit = (data: FormData) => {
-    // This function is called by `processStep` which wraps `saveApplicationProgress`
-    // The actual submission logic is in `finalSubmit`
     console.log("Form data capture for step 1:", data);
   };
   
@@ -234,43 +230,49 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               <CardContent>
                 {currentStep === 0 && (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {job.questions.map(q => (
-                      <div key={q.id} className="space-y-2">
-                         <Label className="font-semibold">
-                            {q.text}
-                            {q.required && <span className="text-destructive ml-1">*</span>}
-                        </Label>
-                        <Controller
-                            name={q.id as any}
-                            control={control}
-                            render={({ field }) => (
-                                <>
-                                {q.type === 'select' && (
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder={`Select ${q.text}`} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {q.options.map(opt => <SelectItem key={opt} value={opt}>{opt}</SelectItem>)}
-                                    </SelectContent>
-                                    </Select>
+                    {job.questions.map(q => {
+                      if (experienceQuestionIds.includes(q.id) && !isExperienced) {
+                          return null;
+                      }
+                      return (
+                          <div key={q.id} className={cn("space-y-2", q.id === 'fresherOrExperienced' ? 'md:col-span-2' : '')}>
+                             <Label className="font-semibold">
+                                {q.text}
+                                {q.required && <span className="text-destructive ml-1">*</span>}
+                            </Label>
+                            <Controller
+                                name={q.id as any}
+                                control={control}
+                                rules={{ required: q.required }}
+                                render={({ field }) => (
+                                    <>
+                                    {q.type === 'select' && (
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder={`Select ${q.text}`} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {q.options.map(opt => <SelectItem key={opt} value={opt}>{opt}</SelectItem>)}
+                                        </SelectContent>
+                                        </Select>
+                                    )}
+                                    {q.type === 'radio' && (
+                                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
+                                        {q.options.map(opt => (
+                                            <div key={opt} className="flex items-center space-x-2">
+                                            <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
+                                            <Label htmlFor={`${q.id}-${opt}`}>{opt}</Label>
+                                            </div>
+                                        ))}
+                                        </RadioGroup>
+                                    )}
+                                    </>
                                 )}
-                                {q.type === 'radio' && (
-                                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
-                                    {q.options.map(opt => (
-                                        <div key={opt} className="flex items-center space-x-2">
-                                        <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
-                                        <Label htmlFor={`${q.id}-${opt}`}>{opt}</Label>
-                                        </div>
-                                    ))}
-                                    </RadioGroup>
-                                )}
-                                </>
-                            )}
-                        />
-                        {errors[q.id as keyof FormData] && <p className="text-sm font-medium text-destructive">{errors[q.id as keyof FormData]?.message}</p>}
-                      </div>
-                    ))}
+                            />
+                            {errors[q.id as keyof FormData] && <p className="text-sm font-medium text-destructive">{errors[q.id as keyof FormData]?.message}</p>}
+                          </div>
+                      );
+                    })}
                   </div>
                 )}
                 {currentStep === 1 && (
