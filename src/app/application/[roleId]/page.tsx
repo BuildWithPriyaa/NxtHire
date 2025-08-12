@@ -1,5 +1,9 @@
+
 import { ApplicationForm } from "@/components/application/application-form";
 import { Header } from "@/components/header";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 // Mock Data for the job - in a real app, this would be fetched
 const jobDetails = {
@@ -29,6 +33,9 @@ export default function ApplicationProcessPage({ params }: { params: { roleId: s
       <Header />
       <main className="flex-1">
         <div className="container mx-auto max-w-4xl py-8">
+            <Button asChild variant="outline" className="mb-4">
+                <Link href="/dashboard"><ArrowLeft className="mr-2 h-4 w-4"/>Back to Dashboard</Link>
+            </Button>
             <h1 className="text-2xl font-bold">Student Relationship Officer</h1>
             <p className="text-muted-foreground">Application Process</p>
             <ApplicationForm job={job} />
