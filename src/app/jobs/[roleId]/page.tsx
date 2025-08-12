@@ -45,8 +45,7 @@ const jobDetails = {
     ],
 };
 
-export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
-  const { roleId } = params;
+export default function JobDetailsPage({ params: { roleId } }: { params: { roleId: string } }) {
   const [hasApplied, setHasApplied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   
