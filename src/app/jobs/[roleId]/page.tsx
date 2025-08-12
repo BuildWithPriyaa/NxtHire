@@ -1,5 +1,4 @@
 import { Header } from "@/components/header";
-import { JobApplicationDialog } from "@/components/jobs/job-application-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,19 +29,6 @@ const jobDetails = {
         "No sustained disciplinary actions in the past 5 years.",
         "Must pass a comprehensive background check."
     ],
-    questions: [
-        { id: "nativeLanguage", text: "Native Language", type: "select", options: ["Telugu", "Tamil", "Hindi", "Malayalam", "Gujarati", "Bengali", "Kannada", "Marathi", "Odia", "Punjabi", "Other"], required: true },
-        { id: "languageProficiency", text: "Rate Your Language Proficiency", type: "select", options: ["Excellent", "Good", "Average", "Poor"], required: true },
-        { id: "maritalStatus", text: "Marital Status", type: "select", options: ["Married", "Single"], required: true },
-        { id: "hasLaptop", text: "Do You Have Laptop", type: "select", options: ["Yes", "No"], required: true },
-        { id: "isTravelOk", text: "You’ll travel to 12th-grade schools, meet principals, and take sessions for students. Are you okay with that?", type: "select", options: ["Yes", "No"], required: true },
-        { id: "joiningTime", text: "How Soon Can You Join Us", type: "select", options: ["Immediate", "15 Days", "30 Days", "More Than a Month"], required: true },
-        { id: "fresherOrExperienced", text: "Are you a fresher or experienced?", type: "radio", options: ["Fresher", "Experienced"], required: false },
-        { id: "yearsOfExperience", text: "How many years of experience do you have?", type: "select", options: ["0", "1", "1-2", "2-3", "3-4", "4-5", "5+"], required: true },
-        { id: "edTechExperience", text: "Years of Experience in Ed-tech Industry", type: "select", options: ["0", "1", "1-2", "2-3", "3-4", "4-5", "5+"], required: true },
-        { id: "currentCTC", text: "Current CTC", type: "select", options: ["1-3 LPA", "3-5 LPA", "6-7 LPA", "7+ LPA"], required: true },
-        { id: "previousResponsibility", text: "Main Responsibility in Previous Organization", type: "select", options: ["Sales", "Marketing", "Teaching", "Counselling", "Operations"], required: true },
-    ]
 };
 
 export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
@@ -64,7 +50,9 @@ export default function JobDetailsPage({ params }: { params: { roleId: string } 
                             <CardDescription className="mt-1">{jobDetails.location} - {jobDetails.department}</CardDescription>
                         </div>
                         <div className="mt-4 flex gap-2 md:mt-0">
-                           <JobApplicationDialog questions={jobDetails.questions} jobTitle={jobDetails.title} />
+                           <Button asChild size="lg">
+                             <Link href={`/application/${jobDetails.id}`}>Proceed & Apply</Link>
+                           </Button>
                         </div>
                     </div>
                     <div className="mt-4 flex gap-2">

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, FileText, CheckCircle, XCircle, Clock } from "lucide-react";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 
 // Mock data
@@ -28,6 +28,8 @@ type Application = {
 
 const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
+        case 'applied':
+             return <Badge variant="default" className="bg-blue-500 text-white hover:bg-blue-500/80"><Pencil className="mr-2 h-4 w-4" />Applied</Badge>;
         case 'eligible':
             return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-2 h-4 w-4" />Eligible</Badge>;
         case 'ineligible':

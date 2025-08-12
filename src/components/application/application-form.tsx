@@ -1,0 +1,203 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { AnimatePresence, motion } from "framer-motion";
+import { CheckCircle, Circle, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+type Question = {
+  id: string;
+  text: string;
+  type: 'radio' | 'select';
+  options: string[];
+  required?: boolean;
+}
+
+interface ApplicationFormProps {
+  job: {
+    id: string;
+    title: string;
+    questions: Question[];
+  };
+}
+
+const steps = [
+  { id: 1, name: "Basic Details" },
+  { id: 2, name: "SRO Webinar" },
+  { id: 3, name: "Alignment & Consent" },
+  { id: 4, name: "Video Assignment" },
+  { id: 5, name: "Schedule Round 1" },
+];
+
+export function ApplicationForm({ job }: ApplicationFormProps) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [currentStep, setCurrentStep] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const formSchema = z.object(
+    job.questions.reduce((acc, q) => {
+      if (q.required) {
+        acc[q.id] = z.string().min(1, "Required");
+      } else {
+        acc[q.id] = z.string().optional();
+      }
+      return acc;
+    }, {} as Record<string, z.ZodType<any, any>>)
+  );
+
+  type FormData = z.infer<typeof formSchema>;
+
+  const { control, handleSubmit, trigger, formState: { errors } } = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {})
+  });
+
+  const processStep = async () => {
+    const isValid = await trigger();
+    if (!isValid) return;
+
+    if (currentStep < steps.length - 1) {
+      // In a real app, you might save progress here
+      setCurrentStep(currentStep + 1);
+    } else {
+      // Final submission
+      handleSubmit(onSubmit)();
+    }
+  };
+
+  const onSubmit = (data: FormData) => {
+    setIsLoading(true);
+    setTimeout(() => {
+      const newApplication = {
+        id: `app-${Date.now()}`,
+        role: job.title,
+        date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+        status: 'Applied'
+      };
+      const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
+      localStorage.setItem("myApplications", JSON.stringify([...existingApplications, newApplication]));
+
+      setIsLoading(false);
+      toast({
+        title: "Application Submitted!",
+        description: "Your application has been received.",
+        variant: "default",
+        className: "bg-accent text-accent-foreground border-accent"
+      });
+      router.push("/dashboard");
+    }, 1500);
+  };
+
+  return (
+    <div className="mt-8">
+      {/* Stepper */}
+      <div className="mb-8 flex items-center justify-between">
+        {steps.map((step, index) => (
+          <div key={step.id} className="flex flex-1 items-center">
+            <div className="flex flex-col items-center">
+              <div
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-full border-2",
+                  index <= currentStep ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground text-muted-foreground"
+                )}
+              >
+                {index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>}
+              </div>
+              <p className={cn("mt-2 text-sm text-center", index <= currentStep ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                {step.name}
+              </p>
+            </div>
+            {index < steps.length - 1 && (
+              <div className={cn("flex-1 border-t-2", index < currentStep ? "border-primary" : "border-muted-foreground")}></div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentStep}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          transition={{ duration: 0.3 }}
+        >
+          <Card className="shadow-lg">
+            <form onSubmit={handleSubmit(onSubmit)}>
+              <CardHeader>
+                <CardTitle>Step {steps[currentStep].id}: {steps[currentStep].name}</CardTitle>
+                <CardDescription>Please provide your basic information.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {currentStep === 0 && (
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {job.questions.map(q => (
+                      <div key={q.id} className="space-y-2">
+                         <Label className="font-semibold">
+                            {q.text}
+                            {q.required && <span className="text-destructive ml-1">*</span>}
+                        </Label>
+                        <Controller
+                            name={q.id as any}
+                            control={control}
+                            render={({ field }) => (
+                                <>
+                                {q.type === 'select' && (
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder={`Select ${q.text}`} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {q.options.map(opt => <SelectItem key={opt} value={opt}>{opt}</SelectItem>)}
+                                    </SelectContent>
+                                    </Select>
+                                )}
+                                {q.type === 'radio' && (
+                                    <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
+                                    {q.options.map(opt => (
+                                        <div key={opt} className="flex items-center space-x-2">
+                                        <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
+                                        <Label htmlFor={`${q.id}-${opt}`}>{opt}</Label>
+                                        </div>
+                                    ))}
+                                    </RadioGroup>
+                                )}
+                                </>
+                            )}
+                        />
+                        {errors[q.id as keyof FormData] && <p className="text-sm font-medium text-destructive">{errors[q.id as keyof FormData]?.message}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Other steps would go here */}
+                {currentStep > 0 && (
+                    <div className="flex items-center justify-center h-48">
+                        <p className="text-muted-foreground">This step is not yet implemented.</p>
+                    </div>
+                )}
+              </CardContent>
+              <CardFooter className="flex justify-end">
+                <Button type="button" onClick={processStep} disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {currentStep === steps.length - 1 ? "Confirm & Submit" : "Save & Continue"}
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
