@@ -337,12 +337,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-             if (!videoUrl) {
-                toast({ title: "Video Required", description: "Please upload your video assignment first."});
-             } else {
-                await saveApplicationProgress('In-Review', 4, {}, false);
-                goToNextStep();
-             }
+             await saveApplicationProgress('In-Review', 4, {}, false);
+             goToNextStep();
         }
     } catch (error) {
         // Error is already toasted in saveApplicationProgress
@@ -367,7 +363,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isLoading || isSubmitting || isUploading) return true;
+      if (isSubmitting) return true;
       
       if(currentStep === 1) { // Step 2: Webinar
         return !isStep2ContinueEnabled;
@@ -375,10 +371,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       
       if(currentStep === 2) { // Step 3: Consent
         return !isConsentChecked;
-      }
-
-      if(currentStep === 3) { // Step 4: Video
-        return false;
       }
       
       return false;
@@ -561,13 +553,13 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                         disabled={isUploading}
                                     />
                                 </div>
-                                {videoFile && !isUploading && (
+                                {videoFile && (
                                     <p className="text-sm text-muted-foreground">
                                         Selected file: {videoFile.name}
                                     </p>
                                 )}
                                 <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
-                                    <UploadCloud className="mr-2 h-4 w-4" />
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
                                     Upload & Save
                                 </Button>
                                 {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
