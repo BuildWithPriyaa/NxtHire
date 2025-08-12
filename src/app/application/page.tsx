@@ -7,4 +7,9 @@ export default function ApplicationPage() {
       <Header />
       <main className="flex-1">
         <div className="container mx-auto max-w-3xl py-12">
-            <MultiStepForm
+            <MultiStepForm />
+        </div>
+      </main>
+    </div>
+  );
+}
