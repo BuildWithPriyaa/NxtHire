@@ -337,8 +337,21 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-             await saveApplicationProgress('In-Review', 4, {}, false);
-             goToNextStep();
+            if (applicationStatus.toLowerCase() === 'eligible') {
+                 await saveApplicationProgress('Eligible', 4);
+                 goToNextStep();
+             } else {
+                 if (videoUrl) {
+                    toast({ title: "Evaluation Pending", description: "Your submission is under review. You can proceed once eligible."});
+                 } else {
+                    toast({ title: "Video Required", description: "Please upload your video before continuing."});
+                 }
+            }
+        } else if (currentStep === 4) { // Step 5: Schedule
+            // This is handled by external logic/UI for now.
+            if (applicationStatus.toLowerCase() === 'eligible') {
+                goToNextStep();
+            }
         }
     } catch (error) {
         // Error is already toasted in saveApplicationProgress
@@ -371,6 +384,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       
       if(currentStep === 2) { // Step 3: Consent
         return !isConsentChecked;
+      }
+      
+      if(currentStep === 3) { // Step 4: Video
+        return false; // Always enabled
       }
       
       return false;
@@ -578,7 +595,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 {displayedStep?.id === 5 && (
                     <div>
                         {applicationStatus.toLowerCase() === 'ineligible' ? (
-                            <div className="flex flex-col items-center justify-center h-full">
+                             <div className="flex flex-col items-center justify-center h-full">
                                 <Alert variant="destructive">
                                     <XCircle className="h-4 w-4" />
                                     <AlertTitle>Application Not Progressing</AlertTitle>
@@ -591,9 +608,17 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                     <Link href="/dashboard">Back to Dashboard</Link>
                                 </Button>
                             </div>
+                        ) : applicationStatus.toLowerCase() === 'eligible' ? (
+                            <div className="flex flex-col items-center justify-center h-48">
+                                <CheckCircle className="h-12 w-12 text-accent mb-4" />
+                                <p className="text-center font-semibold text-lg">Congratulations!</p>
+                                <p className="text-muted-foreground text-center">You will be allowed to schedule an interview soon.</p>
+                            </div>
                         ) : (
-                            <div className="flex items-center justify-center h-48">
-                                <p className="text-muted-foreground">This step is not yet implemented.</p>
+                            <div className="flex flex-col items-center justify-center h-48">
+                                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mb-4" />
+                                <p className="text-muted-foreground">Your application is currently under review.</p>
+                                <p className="text-muted-foreground text-sm">Please check back later.</p>
                             </div>
                         )}
                     </div>
