@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, User, FileText } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { collection, getDocs, doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useEffect, useState, useCallback } from "react";
@@ -52,6 +63,9 @@ const getStatusBadge = (status: string) => {
 export default function AdminDashboardPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showIneligibleDialog, setShowIneligibleDialog] = useState(false);
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
   const { toast } = useToast();
 
   const fetchApplications = useCallback(async () => {
@@ -98,10 +112,14 @@ export default function AdminDashboardPage() {
     fetchApplications();
   }, [fetchApplications]);
 
-  const updateApplicationStatus = async (appId: string, newStatus: string) => {
+  const updateApplicationStatus = async (appId: string, newStatus: string, reason?: string) => {
     try {
         const appDocRef = doc(db, "nxthire-applications", appId);
-        await updateDoc(appDocRef, { status: newStatus });
+        const updateData: {status: string; rejectionReason?: string} = { status: newStatus };
+        if (reason) {
+            updateData.rejectionReason = reason;
+        }
+        await updateDoc(appDocRef, updateData);
         toast({ title: "Success", description: `Application status updated to ${newStatus}.`, className: "bg-accent text-accent-foreground" });
         fetchApplications(); // Re-fetch to update the UI
     } catch (error) {
@@ -109,6 +127,23 @@ export default function AdminDashboardPage() {
         toast({ title: "Error", description: "Could not update status.", variant: "destructive" });
     }
   };
+
+  const handleOpenIneligibleDialog = (appId: string) => {
+    setSelectedAppId(appId);
+    setRejectionReason("");
+    setShowIneligibleDialog(true);
+  }
+
+  const handleConfirmIneligible = () => {
+    if (selectedAppId && rejectionReason) {
+        updateApplicationStatus(selectedAppId, 'Ineligible', rejectionReason);
+        setShowIneligibleDialog(false);
+        setSelectedAppId(null);
+        setRejectionReason("");
+    } else {
+        toast({title: "Error", description: "Rejection reason cannot be empty.", variant: "destructive"});
+    }
+  }
 
 
   return (
@@ -176,14 +211,14 @@ export default function AdminDashboardPage() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem 
                                   onClick={() => updateApplicationStatus(app.id, 'Eligible')}
-                                  disabled={!isEligibleForReview}
+                                  disabled={!isEligibleForReview || app.status.toLowerCase() !== 'in-review'}
                                 >
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Mark as Eligible
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
-                                  onClick={() => updateApplicationStatus(app.id, 'Ineligible')}
-                                  disabled={!isEligibleForReview}
+                                  onClick={() => handleOpenIneligibleDialog(app.id)}
+                                  disabled={!isEligibleForReview || app.status.toLowerCase() !== 'in-review'}
                                 >
                                     <XCircle className="mr-2 h-4 w-4" />
                                     Mark as Ineligible
@@ -200,6 +235,28 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       </main>
+      <AlertDialog open={showIneligibleDialog} onOpenChange={setShowIneligibleDialog}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Reject Candidate Application?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      Please provide a reason for marking this candidate as ineligible. This comment will be visible to the candidate.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <Textarea
+                  placeholder="Type your reason here..."
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  className="min-h-[100px]"
+              />
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleConfirmIneligible} disabled={!rejectionReason}>
+                      Confirm Rejection
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -21,6 +21,7 @@ import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 
 type Question = {
   id: string;
@@ -112,7 +113,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
-  const [applicationStatus, setApplicationStatus] = useState<string>("");
+  const [applicationData, setApplicationData] = useState<Record<string, any> | null>(null);
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [fieldWorkAnswer, setFieldWorkAnswer] = useState<string | null>(null);
@@ -130,6 +131,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   });
 
   const isExperienced = watch("fresherOrExperienced") === "Experienced";
+  const applicationStatus = applicationData?.status || "";
+  const rejectionReason = applicationData?.rejectionReason || "";
+
 
   const fetchApplicationProgress = useCallback(async () => {
     const userPhone = localStorage.getItem("userPhone");
@@ -146,6 +150,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         const appDoc = querySnapshot.docs[0];
         const appData = appDoc.data();
         setApplicationId(appDoc.id);
+        setApplicationData(appData);
 
         if (appData.applicationStep) {
           setCurrentStep(appData.applicationStep);
@@ -161,9 +166,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         }
          if (appData.weekends) {
           setWeekendsAnswer(appData.weekends);
-        }
-        if (appData.status) {
-          setApplicationStatus(appData.status);
         }
 
         // Pre-fill form with saved data
@@ -192,8 +194,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
     const unsub = onSnapshot(doc(db, "nxthire-applications", applicationId), (doc) => {
         const data = doc.data();
-        if (data && data.status) {
-            setApplicationStatus(data.status);
+        if (data) {
+            setApplicationData(data);
         }
     });
 
@@ -273,11 +275,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     // Make a copy to avoid modifying the argument directly
     const dataToSave = { ...data };
 
-    const applicationData = {
+    const newApplicationData = {
       userId: userPhone,
       roleId: job.id,
       role: job.title,
-      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      date: applicationData?.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       status: status,
       applicationStep: step,
       ...dataToSave,
@@ -286,20 +288,21 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     try {
         if (applicationId) {
             const docRef = doc(db, "nxthire-applications", applicationId);
-            await updateDoc(docRef, applicationData);
+            await updateDoc(docRef, newApplicationData);
         } else {
-            const docRef = await addDoc(collection(db, "nxthire-applications"), applicationData);
+            const docRef = await addDoc(collection(db, "nxthire-applications"), newApplicationData);
             setApplicationId(docRef.id);
         }
-        setApplicationStatus(status);
+        setApplicationData(prev => ({...prev, ...newApplicationData}));
     } catch (error) {
         console.error("Error saving application progress: ", error);
         if (shouldToast) toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
         throw error; // Re-throw to be caught by caller
     }
-  }, [job.id, job.title, router, toast, applicationId]);
+  }, [job.id, job.title, router, toast, applicationId, applicationData]);
 
   const processStep = async () => {
+    if (applicationStatus.toLowerCase() === 'ineligible') return;
     setIsSubmitting(true);
     try {
         if (currentStep === 0) {
@@ -375,7 +378,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isLoading || isSubmitting || isUploading) return true;
+      if (isLoading || isSubmitting || isUploading || applicationStatus.toLowerCase() === 'ineligible') return true;
       if (currentStep === 1 && !isStep2ContinueEnabled) return true;
       if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
       if (currentStep === 3 && (applicationStatus.toLowerCase() !== 'eligible')) return true;
@@ -387,6 +390,28 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         <div className="flex flex-1 items-center justify-center p-24">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
+    )
+  }
+
+  if (applicationStatus.toLowerCase() === 'ineligible') {
+    return (
+        <Card className="mt-8 shadow-lg">
+             <CardHeader>
+                 <CardTitle className="flex items-center gap-2 text-destructive"><XCircle className="h-6 w-6" />Application Update</CardTitle>
+            </CardHeader>
+            <CardContent>
+                 <Alert variant="destructive">
+                    <AlertTitle>Application Not Progressing</AlertTitle>
+                    <AlertDescription>
+                        We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+                        {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                    </AlertDescription>
+                </Alert>
+                 <Button asChild className="mt-6">
+                    <Link href="/dashboard">Back to Dashboard</Link>
+                </Button>
+            </CardContent>
+        </Card>
     )
   }
 
