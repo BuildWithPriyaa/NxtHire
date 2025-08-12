@@ -184,11 +184,7 @@ export default function DashboardPage() {
                     let buttonVariant: "default" | "secondary" = "default";
                     let href = `/jobs/${role.id}`;
 
-                    if (!isEligibleByGender) {
-                        buttonText = "Not Eligible for this role";
-                        buttonDisabled = true;
-                        buttonVariant = "secondary";
-                    } else if (onProcess) {
+                    if (onProcess) {
                         buttonText = "Continue Application";
                         href = `/application/${role.id}`;
                     } else if (hasApplied) {
@@ -204,11 +200,17 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                            <Button asChild className="mt-2 w-full" variant={buttonVariant} disabled={buttonDisabled}>
-                                <Link href={href}>
-                                    {buttonText}
-                                </Link>
-                            </Button>
+                             {!isEligibleByGender ? (
+                                <Button className="mt-2 w-full" variant="secondary" disabled>
+                                    Not Eligible for this role
+                                </Button>
+                            ) : (
+                                <Button asChild className="mt-2 w-full" variant={buttonVariant} disabled={buttonDisabled}>
+                                    <Link href={href}>
+                                        {buttonText}
+                                    </Link>
+                                </Button>
+                            )}
                         </div>
                     );
                   })}
