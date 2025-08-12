@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ interface LoginFormProps {
     userType: 'candidate' | 'admin';
 }
 
+const ADMIN_PHONE_NUMBER = "8977026519";
+
 export function LoginForm({ userType }: LoginFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -43,6 +45,21 @@ export function LoginForm({ userType }: LoginFormProps) {
       phone: "",
     },
   });
+  
+  const seedAdmin = async () => {
+    try {
+        const adminDocRef = doc(db, "nxthire-admins", ADMIN_PHONE_NUMBER);
+        const adminDoc = await getDoc(adminDocRef);
+        if (!adminDoc.exists()) {
+            await setDoc(adminDocRef, {
+                createdAt: new Date(),
+                role: "superadmin"
+            });
+        }
+    } catch(e) {
+        console.error("Could not seed admin user:", e);
+    }
+  }
 
   const onSubmit = async (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
@@ -51,37 +68,26 @@ export function LoginForm({ userType }: LoginFormProps) {
     localStorage.setItem("userPhone", values.phone);
 
     if (userType === 'admin') {
-        try {
-            const adminDocRef = doc(db, "nxthire-admins", values.phone);
-            const adminDoc = await getDoc(adminDocRef);
+        // Ensure admin user exists in DB
+        await seedAdmin();
 
-            if(adminDoc.exists()) {
-                toast({
-                    title: "Admin Login Successful",
-                    description: "You have been successfully logged in.",
-                    variant: "default",
-                    className: "bg-accent text-accent-foreground border-accent"
-                });
-                router.push("/admin/dashboard");
-            } else {
-                 toast({
-                    title: "Access Denied",
-                    description: "You are not authorized to access the admin panel.",
-                    variant: "destructive",
-                });
-                localStorage.removeItem("userPhone");
-            }
-
-        } catch (error) {
+        if (values.phone === ADMIN_PHONE_NUMBER) {
+            toast({
+                title: "Admin Login Successful",
+                description: "You have been successfully logged in.",
+                variant: "default",
+                className: "bg-accent text-accent-foreground border-accent"
+            });
+            router.push("/admin/dashboard");
+        } else {
              toast({
-                title: "Error",
-                description: "Could not verify admin status. Please try again.",
+                title: "Access Denied",
+                description: "You are not authorized to access the admin panel.",
                 variant: "destructive",
             });
             localStorage.removeItem("userPhone");
-        } finally {
-            setIsLoading(false);
         }
+        setIsLoading(false);
         return;
     }
 
