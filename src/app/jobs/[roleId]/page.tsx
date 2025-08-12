@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs } from "firebase/firestore";
 
 type Application = {
     id: string;
@@ -44,16 +46,26 @@ const jobDetails = {
 
 export default function JobDetailsPage({ params }: { params: { roleId: string } }) {
   const [hasApplied, setHasApplied] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   
-  useEffect(() => {
-    const storedApplications = localStorage.getItem("myApplications");
-    if (storedApplications) {
-      const myApplications: Application[] = JSON.parse(storedApplications);
-      if (myApplications.some(app => app.roleId === params.roleId)) {
-        setHasApplied(true);
-      }
+  const checkApplicationStatus = useCallback(async () => {
+    setIsLoading(true);
+    const userPhone = localStorage.getItem("userPhone");
+    if (userPhone) {
+      const q = query(
+        collection(db, "nxthire-applications"),
+        where("userId", "==", userPhone),
+        where("roleId", "==", params.roleId)
+      );
+      const querySnapshot = await getDocs(q);
+      setHasApplied(!querySnapshot.empty);
     }
+    setIsLoading(false);
   }, [params.roleId]);
+
+  useEffect(() => {
+    checkApplicationStatus();
+  }, [checkApplicationStatus]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -71,7 +83,7 @@ export default function JobDetailsPage({ params }: { params: { roleId: string } 
                             <CardDescription className="mt-1">{jobDetails.location} - {jobDetails.department}</CardDescription>
                         </div>
                         <div className="mt-4 flex gap-2 md:mt-0">
-                           <Button asChild size="lg" variant={hasApplied ? "secondary" : "default"}>
+                           <Button asChild size="lg" variant={hasApplied ? "secondary" : "default"} disabled={isLoading || hasApplied}>
                              <Link href={`/application/${jobDetails.id}`}>{hasApplied ? "Show Application" : "Proceed & Apply"}</Link>
                            </Button>
                         </div>

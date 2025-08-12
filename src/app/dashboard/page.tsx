@@ -6,12 +6,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2 } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs } from "firebase/firestore";
 
 
-// Mock data
+// Mock data for active roles
 const activeRoles = [
   {
     id: "sro-1",
@@ -49,14 +51,45 @@ const getStatusBadge = (status: string) => {
 
 export default function DashboardPage() {
   const [myApplications, setMyApplications] = useState<Application[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  useEffect(() => {
-    const storedApplications = localStorage.getItem("myApplications");
-    if (storedApplications) {
-      setMyApplications(JSON.parse(storedApplications));
+  const fetchApplications = useCallback(async () => {
+    setIsLoading(true);
+    const userPhone = localStorage.getItem("userPhone");
+    if (!userPhone) {
+        setIsLoading(false);
+        // Maybe redirect to login if no phone number is found
+        router.push("/login");
+        return;
     }
-  }, []);
+
+    try {
+        const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone));
+        const querySnapshot = await getDocs(q);
+        const apps: Application[] = [];
+        querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            apps.push({
+                id: doc.id,
+                roleId: data.roleId,
+                role: data.role,
+                date: data.date,
+                status: data.status,
+            });
+        });
+        setMyApplications(apps);
+    } catch (error) {
+        console.error("Error fetching applications: ", error);
+        // Handle error, e.g., show a toast message
+    } finally {
+        setIsLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    fetchApplications();
+  }, [fetchApplications]);
 
   const handleApplicationClick = (roleId: string) => {
     router.push(`/application/${roleId}`);
@@ -80,7 +113,8 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <Table>
-                    {myApplications.length === 0 && <TableCaption>You haven't applied to any jobs yet.</TableCaption>}
+                    {isLoading && <TableCaption>Loading your applications...</TableCaption>}
+                    {!isLoading && myApplications.length === 0 && <TableCaption>You haven't applied to any jobs yet.</TableCaption>}
                     <TableHeader>
                       <TableRow>
                         <TableHead>Role</TableHead>
@@ -89,13 +123,23 @@ export default function DashboardPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {myApplications.map(app => (
-                            <TableRow key={app.id} onClick={() => handleApplicationClick(app.roleId)} className="cursor-pointer">
-                                <TableCell className="font-medium">{app.role}</TableCell>
-                                <TableCell>{app.date}</TableCell>
-                                <TableCell className="text-right">{getStatusBadge(app.status)}</TableCell>
+                        {isLoading ? (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center">
+                                    <div className="flex justify-center items-center p-8">
+                                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                                    </div>
+                                </TableCell>
                             </TableRow>
-                        ))}
+                        ) : (
+                            myApplications.map(app => (
+                                <TableRow key={app.id} onClick={() => handleApplicationClick(app.roleId)} className="cursor-pointer">
+                                    <TableCell className="font-medium">{app.role}</TableCell>
+                                    <TableCell>{app.date}</TableCell>
+                                    <TableCell className="text-right">{getStatusBadge(app.status)}</TableCell>
+                                </TableRow>
+                            ))
+                        )}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -121,8 +165,8 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                            <Button asChild className="mt-2 w-full" variant={hasApplied ? "secondary" : "default"}>
-                                <Link href={hasApplied ? `/application/${role.id}` : `/jobs/${role.id}`}>
+                            <Button asChild className="mt-2 w-full" variant={hasApplied ? "secondary" : "default"} disabled={hasApplied}>
+                                <Link href={`/jobs/${role.id}`}>
                                     {hasApplied ? "Applied" : "View & Apply"}
                                 </Link>
                             </Button>

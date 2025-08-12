@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, ChangeEvent } from "react";
+import { useState, useEffect, ChangeEvent, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,6 +17,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
+import { db } from "@/lib/firebase";
+import { collection, addDoc, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
 
 type Question = {
   id: string;
@@ -90,55 +92,65 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
 
-  const saveApplicationProgress = (status: string) => {
-    const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
-    const applicationIndex = existingApplications.findIndex((app: any) => app.roleId === job.id);
-
-    let newApplication;
-
-    if (applicationIndex > -1) {
-        // Update existing application
-        existingApplications[applicationIndex].status = status;
-    } else {
-        // Create new application
-        newApplication = {
-            id: `app-${Date.now()}`,
-            roleId: job.id,
-            role: job.title,
-            date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-            status: status
-        };
-        existingApplications.push(newApplication);
+  const saveApplicationProgress = useCallback(async (status: string, answers?: FormData) => {
+    const userPhone = localStorage.getItem("userPhone");
+    if (!userPhone) {
+        toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
+        router.push('/login');
+        return;
     }
-    
-    localStorage.setItem("myApplications", JSON.stringify(existingApplications));
-  }
+
+    try {
+        const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone), where("roleId", "==", job.id));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            // Create new application
+            await addDoc(collection(db, "nxthire-applications"), {
+                userId: userPhone,
+                roleId: job.id,
+                role: job.title,
+                date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+                status: status,
+                answers: answers || {}
+            });
+        } else {
+            // Update existing application
+            const docId = querySnapshot.docs[0].id;
+            await updateDoc(doc(db, "nxthire-applications", docId), {
+                status: status,
+                ...(answers && { answers: answers }) // merge answers if provided
+            });
+        }
+    } catch (error) {
+        console.error("Error saving application progress: ", error);
+        toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
+    }
+  }, [job.id, job.title, router, toast]);
 
   const processStep = async () => {
-    // For step 1 (index 0), validate the form
+    // For step 1 (index 0), validate and save form data
     if (currentStep === 0) {
       const isValid = await trigger();
       if (!isValid) return;
-    }
-
-    if (currentStep === 0) {
-        saveApplicationProgress('Applied');
+      handleSubmit((data) => saveApplicationProgress('Applied', data))();
     } else {
+        // For other steps, just update the status
         saveApplicationProgress('On Process');
     }
 
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      // Final submission
-      handleSubmit(onSubmit)();
+      // Final submission logic
+      finalSubmit();
     }
   };
-
-  const onSubmit = (data: FormData) => {
+  
+  const finalSubmit = () => {
     setIsLoading(true);
     setTimeout(() => {
-      saveApplicationProgress('Applied'); // Final status on submit can be changed if needed
+      saveApplicationProgress('Applied'); // Final status
       setIsLoading(false);
       toast({
         title: "Application Submitted!",
@@ -148,6 +160,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       });
       router.push("/dashboard");
     }, 1500);
+  }
+
+  const onSubmit = (data: FormData) => {
+    // This function is called by `processStep` for the first step
+    // The actual submission logic is in `finalSubmit`
+    console.log("Form data saved:", data);
   };
   
   const getContinueButtonText = () => {
