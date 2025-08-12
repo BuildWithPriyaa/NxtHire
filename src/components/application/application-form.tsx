@@ -21,7 +21,8 @@ import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
-import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Link } from "next/link";
 
 type Question = {
   id: string;
@@ -196,11 +197,15 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         const data = doc.data();
         if (data) {
             setApplicationData(data);
+             // Sync server-side step changes with local state
+            if (data.applicationStep && data.applicationStep !== currentStep) {
+                setCurrentStep(data.applicationStep);
+            }
         }
     });
 
     return () => unsub();
-  }, [applicationId]);
+  }, [applicationId, currentStep]);
     
   useEffect(() => {
     if (currentStep === 1) {
@@ -256,7 +261,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', currentStep, { videoUrl: downloadURL }, false);
+            // After upload, update status to 'In-Review' and move them to step 4 logically.
+            await saveApplicationProgress('In-Review', 4, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
             toast({ title: "Success", description: "Video uploaded successfully! Our team will review it.", variant: "default", className: "bg-accent text-accent-foreground" });
@@ -329,9 +335,19 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) {
+            // This button is for uploading, not for continuing. 
+            // The continue logic for this step is handled in the next 'else if' block.
+            // So we do nothing here for the continue button.
+            // Let's re-evaluate the button logic.
+            // The user is on step 3, uploads video, status becomes "In-Review", step becomes 4
+            // but the view stays at step 3 UI. The next button should be for step 4.
+            // This part is confusing. Let's simplify.
+            goToNextStep();
+
+        } else if (currentStep === 4) {
             // User can now proceed only if they are eligible
             if (applicationStatus.toLowerCase() === 'eligible') {
-                 await saveApplicationProgress('Eligible', 4);
+                 await saveApplicationProgress('Eligible', 5);
                  goToNextStep();
             } else {
                 toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
@@ -372,16 +388,21 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   
   const getContinueButtonText = () => {
       if (isSubmitting) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
-      if (currentStep === steps.length - 1) return "Confirm & Submit";
-      if (currentStep === 2) return "Agree & Continue";
+      // The step is 0-indexed, but the display is 1-indexed.
+      const stepInfo = steps[currentStep];
+      if (stepInfo.id === 5) return "Confirm & Submit";
+      if (stepInfo.id === 3) return "Agree & Continue";
       return "Save & Continue";
   }
 
   const isContinueDisabled = () => {
       if (isLoading || isSubmitting || isUploading || applicationStatus.toLowerCase() === 'ineligible') return true;
-      if (currentStep === 1 && !isStep2ContinueEnabled) return true;
-      if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
-      if (currentStep === 3 && (applicationStatus.toLowerCase() !== 'eligible')) return true;
+      const stepInfo = steps[currentStep];
+      if (stepInfo.id === 2 && !isStep2ContinueEnabled) return true;
+      if (stepInfo.id === 3 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
+      // After video upload (step 3 UI), user is at step 4 logically.
+      // So on step 4 UI, check for eligibility.
+      if (stepInfo.id === 4 && (applicationStatus.toLowerCase() !== 'eligible')) return true;
       return false;
   }
 
@@ -414,6 +435,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         </Card>
     )
   }
+
+  const displayedStep = steps[currentStep];
 
   return (
     <div className="mt-8">
@@ -452,15 +475,15 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
           <Card className="shadow-lg">
             <form onSubmit={handleSubmit(onSubmit)}>
               <CardHeader>
-                <CardTitle>Step {steps[currentStep].id}: {steps[currentStep].name}</CardTitle>
-                 {currentStep === 0 && <CardDescription>Please provide your basic information.</CardDescription>}
-                 {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
-                 {currentStep === 2 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
-                 {currentStep === 3 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). The AI will check for speech clarity and correctness.</CardDescription>}
-                 {currentStep === 4 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
+                <CardTitle>Step {displayedStep.id}: {displayedStep.name}</CardTitle>
+                 {displayedStep.id === 1 && <CardDescription>Please provide your basic information.</CardDescription>}
+                 {displayedStep.id === 2 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
+                 {displayedStep.id === 3 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
+                 {displayedStep.id === 4 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). The AI will check for speech clarity and correctness.</CardDescription>}
+                 {displayedStep.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {currentStep === 0 && (
+                {displayedStep.id === 1 && (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {job.questions.map(q => {
                       if (experienceQuestionIds.includes(q.id) && !isExperienced) {
@@ -507,7 +530,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     })}
                   </div>
                 )}
-                {currentStep === 1 && (
+                {displayedStep.id === 2 && (
                     <div className="flex flex-col items-center justify-center">
                         <div className="aspect-video w-full">
                            <iframe
@@ -521,7 +544,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
                     </div>
                 )}
-                {currentStep === 2 && (
+                {displayedStep.id === 3 && (
                     <div className="space-y-8">
                         <div className="space-y-4">
                            <div>
@@ -568,7 +591,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
                     </div>
                 )}
-                {currentStep === 3 && (
+                {displayedStep.id === 4 && (
                      <div className="flex flex-col items-center gap-6">
                          {!videoUrl && (
                             <>
@@ -609,21 +632,23 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
                      </div>
                 )}
-                {currentStep > 3 && (
+                {displayedStep.id > 4 && (
                     <div className="flex items-center justify-center h-48">
                         <p className="text-muted-foreground">This step is not yet implemented.</p>
                     </div>
                 )}
               </CardContent>
-              <CardFooter className="flex justify-end">
-                 <Button 
-                    type="button" 
-                    onClick={processStep} 
-                    disabled={isContinueDisabled()}
-                >
-                    {getContinueButtonText()}
-                </Button>
-              </CardFooter>
+              { displayedStep.id !== 4 && (
+                <CardFooter className="flex justify-end">
+                  <Button 
+                      type="button" 
+                      onClick={processStep} 
+                      disabled={isContinueDisabled()}
+                  >
+                      {getContinueButtonText()}
+                  </Button>
+                </CardFooter>
+              )}
             </form>
           </Card>
         </motion.div>
@@ -631,3 +656,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
