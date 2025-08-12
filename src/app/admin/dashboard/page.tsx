@@ -1,9 +1,10 @@
+
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,17 +12,60 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { collection, getDocs, doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
-// Mock data for admin view
-const applications = [
-  { id: 'app-001', name: 'Samantha Williams', date: '2023-10-25', status: 'Eligible', role: 'School Resource Officer' },
-  { id: 'app-002', name: 'Michael Brown', date: '2023-10-24', status: 'In-Review', role: 'School Resource Officer' },
-  { id: 'app-003', name: 'Jessica Miller', date: '2023-10-24', status: 'Ineligible', role: 'School Resource Officer' },
-  { id: 'app-004', name: 'David Smith', date: '2023-10-22', status: 'In-Review', role: 'School Resource Officer' },
-];
+type Application = {
+    id: string;
+    name: string;
+    date: string;
+    status: string;
+    role: string;
+}
+
+const getApplications = async (): Promise<Application[]> => {
+    try {
+        const applicationsCol = collection(db, "nxthire-applications");
+        const applicationSnapshot = await getDocs(applicationsCol);
+        const applicationsList = applicationSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        const enrichedApplications = await Promise.all(
+            applicationsList.map(async (app: any) => {
+                let userName = "Unknown User";
+                if (app.userId) {
+                    try {
+                        const userDocRef = doc(db, "nxthire-users", app.userId);
+                        const userDoc = await getDoc(userDocRef);
+                        if (userDoc.exists()) {
+                            userName = userDoc.data().fullName || "No Name Provided";
+                        }
+                    } catch (e) {
+                        console.error(`Failed to fetch user ${app.userId}`, e);
+                    }
+                }
+                return {
+                    id: app.id,
+                    name: userName,
+                    date: app.date || 'N/A',
+                    status: app.status || 'N/A',
+                    role: app.role || 'N/A',
+                };
+            })
+        );
+        return enrichedApplications;
+    } catch (error) {
+        console.error("Error fetching applications:", error);
+        return [];
+    }
+}
+
 
 const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
+        case 'applied':
+             return <Badge variant="default" className="bg-blue-500 text-white hover:bg-blue-500/80"><Pencil className="mr-1.5 h-3.5 w-3.5" />Applied</Badge>;
+        case 'on process':
+             return <Badge variant="secondary"><ChevronsRight className="mr-1.5 h-3.5 w-3.5" />On Process</Badge>;
         case 'eligible':
             return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-1.5 h-3.5 w-3.5" />Eligible</Badge>;
         case 'ineligible':
@@ -33,7 +77,9 @@ const getStatusBadge = (status: string) => {
     }
 }
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  const applications = await getApplications();
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -49,6 +95,7 @@ export default function AdminDashboardPage() {
             </CardHeader>
             <CardContent>
               <Table>
+                 {applications.length === 0 && <TableCaption>No applications found.</TableCaption>}
                 <TableHeader>
                   <TableRow>
                     <TableHead>Candidate</TableHead>
