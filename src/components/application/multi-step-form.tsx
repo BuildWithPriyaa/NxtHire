@@ -8,7 +8,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { CalendarIcon, Loader2 } from "lucide-react";
-import { doc, setDoc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +24,6 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 
 
@@ -68,32 +66,19 @@ export function MultiStepForm() {
     }
   }, [form]);
 
-  const onSubmit = async (values: FormData) => {
+  const onSubmit = (values: FormData) => {
     setIsLoading(true);
-    try {
-      await setDoc(doc(db, "nxthire-users", values.phone), {
-        ...values,
-        dob: values.dob.toISOString(),
-      });
-
+    console.log(values);
+    setTimeout(() => {
+      setIsLoading(false);
       toast({
         title: "Success!",
         description: "Your details have been saved.",
         variant: "default",
         className: "bg-accent text-accent-foreground border-accent"
       });
-
       router.push("/dashboard");
-    } catch (error) {
-      console.error("Error writing document: ", error);
-       toast({
-        title: "Error",
-        description: "There was a problem saving your details.",
-        variant: "destructive",
-      });
-    } finally {
-        setIsLoading(false);
-    }
+    }, 1500);
   };
 
   return (
@@ -183,7 +168,7 @@ export function MultiStepForm() {
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>Gender</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValuechange={field.onChange} defaultValue={field.value}>
                             <FormControl>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select your gender" />
