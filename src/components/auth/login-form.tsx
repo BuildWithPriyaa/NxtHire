@@ -26,12 +26,6 @@ const phoneSchema = z.object({
   }),
 });
 
-const otpSchema = z.object({
-    otp: z.string().min(6, {
-        message: "OTP must be at least 6 digits.",
-    }),
-});
-
 interface LoginFormProps {
     userType: 'candidate' | 'admin';
 }
@@ -40,125 +34,63 @@ export function LoginForm({ userType }: LoginFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [showOtpInput, setShowOtpInput] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState("");
 
-  const phoneForm = useForm<z.infer<typeof phoneSchema>>({
+  const form = useForm<z.infer<typeof phoneSchema>>({
     resolver: zodResolver(phoneSchema),
     defaultValues: {
       phone: "",
     },
   });
 
-  const otpForm = useForm<z.infer<typeof otpSchema>>({
-    resolver: zodResolver(otpSchema),
-    defaultValues: {
-        otp: "",
-    },
-  });
-
-  const onSendCode = (values: z.infer<typeof phoneSchema>) => {
+  const onSubmit = (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
-    // Simulate sending code
+    // Simulate logging in
     setTimeout(() => {
         setIsLoading(false);
-        setShowOtpInput(true);
-        setPhoneNumber(values.phone);
         localStorage.setItem("userPhone", values.phone);
         toast({
-            title: "Verification Code Sent (Simulated)",
-            description: `Enter the phone number '${values.phone}' as the OTP to proceed.`,
+            title: "Login Successful",
+            description: "You have been successfully logged in.",
+            variant: "default",
+            className: "bg-accent text-accent-foreground border-accent"
         });
-    }, 1000);
-  }
 
-  const onVerifyOtp = (values: z.infer<typeof otpSchema>) => {
-    setIsLoading(true);
-    
-    setTimeout(() => {
-        if (values.otp === phoneNumber) {
-            setIsLoading(false);
-            toast({
-                title: "Login Successful",
-                description: "You have been successfully logged in.",
-                variant: "default",
-                className: "bg-accent text-accent-foreground border-accent"
-            });
-
-            if (userType === 'candidate') {
-                router.push("/application");
-            } else {
-                router.push("/admin/dashboard");
-            }
+        if (userType === 'candidate') {
+            router.push("/application");
         } else {
-             setIsLoading(false);
-             toast({
-                title: "Login Failed",
-                description: "The OTP you entered is incorrect.",
-                variant: "destructive",
-            });
+            router.push("/admin/dashboard");
         }
     }, 1000);
   }
   
   return (
     <div>
-        {!showOtpInput ? (
-            <Form {...phoneForm}>
-                <form onSubmit={phoneForm.handleSubmit(onSendCode)} className="space-y-6">
-                    <FormField
-                    control={phoneForm.control}
-                    name="phone"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Phone Number</FormLabel>
-                            <div className="flex gap-2">
-                                <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
-                                    +91
-                                </Button>
-                                <FormControl>
-                                    <Input placeholder="9876543210" {...field} />
-                                </FormControl>
-                            </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isLoading ? "Sending Code..." : "Send Verification Code"}
-                    </Button>
-                </form>
-            </Form>
-        ) : (
-            <Form {...otpForm}>
-                <form onSubmit={otpForm.handleSubmit(onVerifyOtp)} className="space-y-6">
-                    <FormField
-                        control={otpForm.control}
-                        name="otp"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Verification Code</FormLabel>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                        <div className="flex gap-2">
+                            <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                                +91
+                            </Button>
                             <FormControl>
-                                <Input 
-                                    placeholder="Enter 6-digit OTP" 
-                                    {...field}
-                                />
+                                <Input placeholder="9876543210" {...field} />
                             </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <Button type="submit" className="w-full" disabled={isLoading}>
-                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Verify OTP
-                    </Button>
-                    <Button variant="link" size="sm" className="w-full" onClick={() => setShowOtpInput(false)}>
-                        Back to phone number
-                    </Button>
-                </form>
-            </Form>
-        )}
+                        </div>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isLoading ? "Logging in..." : "Login / Sign Up"}
+                </Button>
+            </form>
+        </Form>
     </div>
   );
 }
