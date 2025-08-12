@@ -258,14 +258,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         (error) => {
             console.error("Error uploading video: ", error);
             toast({ title: "Upload Failed", description: "Could not upload your video. Please try again.", variant: "destructive" });
-            setIsUploading(false); // Re-enable button on error
+            setIsUploading(false);
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL });
+            await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL });
             setVideoUrl(downloadURL);
             setVideoFile(null);
-            setIsUploading(false); // Re-enable button on success
+            setIsUploading(false);
             toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
@@ -324,8 +324,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     return acc;
                 }, {} as Record<string, any>);
                 
-                if (data.hasLaptop === 'No' || data.hasTwoWheeler === 'No') {
-                     const reason = "Laptop and two-wheeler are mandatory.";
+                if (data.hasLaptop === 'No' || data.hasTwoWheeler === 'No' || !['Excellent', 'Good'].includes(data.languageProficiency as string)) {
+                     const reason = "Laptop, two-wheeler, and good/excellent language proficiency are mandatory.";
                      await saveApplicationProgress('Ineligible', 0, { ...step1Data, rejectionReason: reason });
                      toast({
                          title: "Application Ineligible",
@@ -351,13 +351,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         } else if (currentStep === 3) { // Step 4: Video
             await saveApplicationProgress('In-Review', 4, { videoUrl });
             goToNextStep();
-        } else if (currentStep === 4) { // Step 5: Schedule
-            if (applicationStatus.toLowerCase() === 'eligible') {
-                 await saveApplicationProgress('Eligible', 5);
-                 goToNextStep();
-             } else {
-                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
-            }
         }
     } catch (error) {
         // Error is already toasted in saveApplicationProgress
@@ -455,7 +448,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 ? (
+                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 && displayedStep?.id !== 5 ? (
                     <Alert variant="destructive">
                         <XCircle className="h-4 w-4" />
                         <AlertTitle>Application Not Progressing</AlertTitle>
@@ -657,5 +650,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
