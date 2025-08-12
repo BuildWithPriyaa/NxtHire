@@ -1,64 +1,35 @@
 
+"use client";
+
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, User, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { collection, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { useToast } from "@/hooks/use-toast";
+
 
 type Application = {
     id: string;
+    userId: string;
     name: string;
     date: string;
     status: string;
     role: string;
 }
-
-const getApplications = async (): Promise<Application[]> => {
-    try {
-        const applicationsCol = collection(db, "nxthire-applications");
-        const applicationSnapshot = await getDocs(applicationsCol);
-        const applicationsList = applicationSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-        const enrichedApplications = await Promise.all(
-            applicationsList.map(async (app: any) => {
-                let userName = "Unknown User";
-                if (app.userId) {
-                    try {
-                        const userDocRef = doc(db, "nxthire-users", app.userId);
-                        const userDoc = await getDoc(userDocRef);
-                        if (userDoc.exists()) {
-                            userName = userDoc.data().fullName || "No Name Provided";
-                        }
-                    } catch (e) {
-                        console.error(`Failed to fetch user ${app.userId}`, e);
-                    }
-                }
-                return {
-                    id: app.id,
-                    name: userName,
-                    date: app.date || 'N/A',
-                    status: app.status || 'N/A',
-                    role: app.role || 'N/A',
-                };
-            })
-        );
-        return enrichedApplications;
-    } catch (error) {
-        console.error("Error fetching applications:", error);
-        return [];
-    }
-}
-
 
 const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
@@ -77,8 +48,66 @@ const getStatusBadge = (status: string) => {
     }
 }
 
-export default async function AdminDashboardPage() {
-  const applications = await getApplications();
+export default function AdminDashboardPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  const fetchApplications = useCallback(async () => {
+    setIsLoading(true);
+     try {
+        const applicationsCol = collection(db, "nxthire-applications");
+        const applicationSnapshot = await getDocs(applicationsCol);
+        const applicationsList = applicationSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
+
+        const enrichedApplications = await Promise.all(
+            applicationsList.map(async (app: any) => {
+                let userName = "Unknown User";
+                if (app.userId) {
+                    try {
+                        const userDocRef = doc(db, "nxthire-users", app.userId);
+                        const userDoc = await getDoc(userDocRef);
+                        if (userDoc.exists()) {
+                            userName = userDoc.data().fullName || "No Name Provided";
+                        }
+                    } catch (e) {
+                        console.error(`Failed to fetch user ${app.userId}`, e);
+                    }
+                }
+                return {
+                    id: app.id,
+                    userId: app.userId,
+                    name: userName,
+                    date: app.date || 'N/A',
+                    status: app.status || 'N/A',
+                    role: app.role || 'N/A',
+                };
+            })
+        );
+        setApplications(enrichedApplications);
+    } catch (error) {
+        console.error("Error fetching applications:", error);
+    } finally {
+        setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchApplications();
+  }, [fetchApplications]);
+
+  const updateApplicationStatus = async (appId: string, newStatus: string) => {
+    try {
+        const appDocRef = doc(db, "nxthire-applications", appId);
+        await updateDoc(appDocRef, { status: newStatus });
+        toast({ title: "Success", description: `Application status updated to ${newStatus}.`, className: "bg-accent text-accent-foreground" });
+        fetchApplications(); // Re-fetch to update the UI
+    } catch (error) {
+        console.error("Error updating status: ", error);
+        toast({ title: "Error", description: "Could not update status.", variant: "destructive" });
+    }
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -95,7 +124,8 @@ export default async function AdminDashboardPage() {
             </CardHeader>
             <CardContent>
               <Table>
-                 {applications.length === 0 && <TableCaption>No applications found.</TableCaption>}
+                 {isLoading && <TableCaption>Loading applications...</TableCaption>}
+                 {!isLoading && applications.length === 0 && <TableCaption>No applications found.</TableCaption>}
                 <TableHeader>
                   <TableRow>
                     <TableHead>Candidate</TableHead>
@@ -108,30 +138,57 @@ export default async function AdminDashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {applications.map((app) => (
-                    <TableRow key={app.id}>
-                      <TableCell className="font-medium">{app.name}</TableCell>
-                      <TableCell>{app.role}</TableCell>
-                      <TableCell>{app.date}</TableCell>
-                      <TableCell>{getStatusBadge(app.status)}</TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button aria-haspopup="true" size="icon" variant="ghost">
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Toggle menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>View Application</DropdownMenuItem>
-                            <DropdownMenuItem>Mark as Eligible</DropdownMenuItem>
-                            <DropdownMenuItem>Mark as Ineligible</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+                  {isLoading ? (
+                    <TableRow>
+                        <TableCell colSpan={5} className="text-center">
+                            <div className="flex justify-center items-center p-8">
+                                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                            </div>
+                        </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    applications.map((app) => (
+                        <TableRow key={app.id}>
+                        <TableCell className="font-medium">{app.name}</TableCell>
+                        <TableCell>{app.role}</TableCell>
+                        <TableCell>{app.date}</TableCell>
+                        <TableCell>{getStatusBadge(app.status)}</TableCell>
+                        <TableCell>
+                            <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button aria-haspopup="true" size="icon" variant="ghost">
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuItem asChild>
+                                    <Link href={`/admin/application/${app.id}`}>
+                                        <FileText className="mr-2 h-4 w-4" />
+                                        View Application
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                    <Link href={`/admin/profile/${app.userId}`}>
+                                        <User className="mr-2 h-4 w-4" />
+                                        View Profile
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => updateApplicationStatus(app.id, 'Eligible')}>
+                                    <CheckCircle className="mr-2 h-4 w-4" />
+                                    Mark as Eligible
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => updateApplicationStatus(app.id, 'Ineligible')}>
+                                    <XCircle className="mr-2 h-4 w-4" />
+                                    Mark as Ineligible
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                            </DropdownMenu>
+                        </TableCell>
+                        </TableRow>
+                    )))}
                 </TableBody>
               </Table>
             </CardContent>

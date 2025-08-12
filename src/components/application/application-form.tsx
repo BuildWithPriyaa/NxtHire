@@ -7,7 +7,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle, Circle, Loader2, UploadCloud } from "lucide-react";
+import { CheckCircle, Circle, Loader2, UploadCloud, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
 
 type Question = {
@@ -110,9 +110,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
+  const [fieldWorkAnswer, setFieldWorkAnswer] = useState<string | null>(null);
+  const [weekendsAnswer, setWeekendsAnswer] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -148,6 +151,15 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         }
         if (appData.videoUrl) {
           setVideoUrl(appData.videoUrl);
+        }
+        if (appData.consent) {
+          setIsConsentChecked(true);
+        }
+         if (appData.fieldWork) {
+          setFieldWorkAnswer(appData.fieldWork);
+        }
+         if (appData.weekends) {
+          setWeekendsAnswer(appData.weekends);
         }
 
         // Pre-fill form with saved data
@@ -209,34 +221,27 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     setIsUploading(true);
     setUploadProgress(0);
 
-    try {
-        const storageRef = ref(storage, `videos/${userPhone}_${job.id}_${new Date().getTime()}`);
-        const uploadTask = await uploadBytes(storageRef, videoFile);
-        
-        // Mock progress
-        const interval = setInterval(() => {
-            setUploadProgress(prev => {
-                if (prev >= 95) {
-                    clearInterval(interval);
-                    return 95;
-                }
-                return prev + 10;
-            })
-        }, 200);
+    const storageRef = ref(storage, `videos/${userPhone}_${job.id}_${new Date().getTime()}`);
+    const uploadTask = uploadBytesResumable(storageRef, videoFile);
 
-        const downloadURL = await getDownloadURL(uploadTask.ref);
-        clearInterval(interval);
-        setUploadProgress(100);
-
-        await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL });
-        setVideoUrl(downloadURL);
-        toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
-    } catch(error) {
-        console.error("Error uploading video: ", error);
-        toast({ title: "Upload Failed", description: "Could not upload your video. Please try again.", variant: "destructive" });
-    } finally {
-        setIsUploading(false);
-    }
+    uploadTask.on('state_changed',
+        (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            setUploadProgress(progress);
+        },
+        (error) => {
+            console.error("Error uploading video: ", error);
+            toast({ title: "Upload Failed", description: "Could not upload your video. Please try again.", variant: "destructive" });
+            setIsUploading(false);
+        },
+        async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL });
+            setVideoUrl(downloadURL);
+            setIsUploading(false);
+            toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
+        }
+    );
   }
 
   const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Record<string, any>) => {
@@ -246,6 +251,15 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         router.push('/login');
         return;
     }
+    
+    // Make a copy to avoid modifying the argument directly
+    const dataToSave = { ...data };
+
+    if (step === 2) {
+      dataToSave.fieldWork = fieldWorkAnswer;
+      dataToSave.weekends = weekendsAnswer;
+      dataToSave.consent = isConsentChecked;
+    }
 
     const applicationData = {
       userId: userPhone,
@@ -254,7 +268,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       status: status,
       applicationStep: step,
-      ...data,
+      ...dataToSave,
     };
 
     try {
@@ -268,47 +282,53 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     } catch (error) {
         console.error("Error saving application progress: ", error);
         toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
+        throw error; // Re-throw to be caught by caller
     }
-  }, [job.id, job.title, router, toast, applicationId]);
+  }, [job.id, job.title, router, toast, applicationId, isConsentChecked, fieldWorkAnswer, weekendsAnswer]);
 
   const processStep = async () => {
-    setIsLoading(true);
-    if (currentStep === 0) {
-        const isValid = await trigger();
-        if (!isValid) {
-            setIsLoading(false);
-            toast({ title: "Incomplete Form", description: "Please fill all required fields.", variant: "destructive"})
-            return;
-        }
-        handleSubmit(async (data) => {
-            const step1Data = job.questions.reduce((acc, q) => {
-                acc[q.id] = data[q.id as keyof FormData] || "";
-                return acc;
-            }, {} as Record<string, any>);
-            
-            await saveApplicationProgress('On Process', currentStep + 1, step1Data);
-            setIsLoading(false);
+    setIsSubmitting(true);
+    try {
+        if (currentStep === 0) {
+            const isValid = await trigger();
+            if (!isValid) {
+                toast({ title: "Incomplete Form", description: "Please fill all required fields.", variant: "destructive"})
+                setIsSubmitting(false);
+                return;
+            }
+            await handleSubmit(async (data) => {
+                const step1Data = job.questions.reduce((acc, q) => {
+                    acc[q.id] = data[q.id as keyof FormData] || "";
+                    return acc;
+                }, {} as Record<string, any>);
+                
+                await saveApplicationProgress('On Process', 1, step1Data);
+                goToNextStep();
+            })();
+        } else if (currentStep === 2) {
+             await saveApplicationProgress('On Process', 3);
+             goToNextStep();
+        } else if (currentStep === steps.length -1) {
+            await finalSubmit();
+        } else {
+            await saveApplicationProgress('On Process', currentStep + 1);
             goToNextStep();
-        })();
-    } else {
-        await saveApplicationProgress('On Process', currentStep + 1);
-        setIsLoading(false);
-        goToNextStep();
+        }
+    } catch (error) {
+        // Error is already toasted in saveApplicationProgress
+    } finally {
+        setIsSubmitting(false);
     }
   };
 
   const goToNextStep = () => {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
-    } else {
-      finalSubmit();
     }
   }
   
   const finalSubmit = async () => {
-    setIsLoading(true);
-    await saveApplicationProgress('Applied', currentStep);
-    setIsLoading(false);
+    await saveApplicationProgress('Applied', 5); // Step 5 is final
     toast({
       title: "Application Submitted!",
       description: "Your application has been received.",
@@ -323,18 +343,26 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   };
   
   const getContinueButtonText = () => {
-      if (isLoading) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+      if (isSubmitting) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
       if (currentStep === steps.length - 1) return "Confirm & Submit";
       if (currentStep === 2) return "Agree & Continue";
       return "Save & Continue";
   }
 
   const isContinueDisabled = () => {
-      if (isLoading || isUploading) return true;
+      if (isLoading || isSubmitting || isUploading) return true;
       if (currentStep === 1 && !isStep2ContinueEnabled) return true;
-      if (currentStep === 2 && !isConsentChecked) return true;
+      if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
       if (currentStep === 3 && !videoUrl) return true;
       return false;
+  }
+
+  if (isLoading) {
+    return (
+        <div className="flex flex-1 items-center justify-center p-24">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+    )
   }
 
   return (
@@ -379,8 +407,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
                  {currentStep === 2 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
                  {currentStep === 3 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). The AI will check for speech clarity and correctness.</CardDescription>}
+                 {currentStep === 4 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
-              <CardContent>
+              <CardContent className="min-h-[400px]">
                 {currentStep === 0 && (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {job.questions.map(q => {
@@ -447,7 +476,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         <div className="space-y-4">
                            <div>
                                <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
-                                <RadioGroup name="field-work" defaultValue="no" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup value={fieldWorkAnswer} onValueChange={setFieldWorkAnswer} name="field-work" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="fieldwork-yes" />
                                         <Label htmlFor="fieldwork-yes">Yes</Label>
@@ -460,7 +489,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                            </div>
                            <div>
                                <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
-                                <RadioGroup name="weekends" defaultValue="no" className="flex items-center space-x-4 mt-2">
+                                <RadioGroup value={weekendsAnswer} onValueChange={setWeekendsAnswer} name="weekends" className="flex items-center space-x-4 mt-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="yes" id="weekends-yes" />
                                         <Label htmlFor="weekends-yes">Yes</Label>
@@ -474,7 +503,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
 
                         <div className="items-top flex space-x-2 rounded-md border p-4">
-                            <Checkbox id="consent-checkbox" onCheckedChange={(checked) => setIsConsentChecked(!!checked)} />
+                            <Checkbox id="consent-checkbox" checked={isConsentChecked} onCheckedChange={(checked) => setIsConsentChecked(!!checked)} />
                             <div className="grid gap-1.5 leading-none">
                                 <label
                                 htmlFor="consent-checkbox"
