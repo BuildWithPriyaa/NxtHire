@@ -29,6 +29,7 @@ type Application = {
     date: string;
     status: string;
     role: string;
+    applicationStep: number;
 }
 
 const getStatusBadge = (status: string) => {
@@ -42,7 +43,7 @@ const getStatusBadge = (status: string) => {
         case 'ineligible':
             return <Badge variant="destructive"><XCircle className="mr-1.5 h-3.5 w-3.5" />Ineligible</Badge>;
         case 'in-review':
-            return <Badge variant="secondary"><Clock className="mr-1.5 h-3.5 w-3.5" />In Review</Badge>;
+            return <Badge variant="secondary" className="bg-yellow-400 text-yellow-900 hover:bg-yellow-400/80"><Clock className="mr-1.5 h-3.5 w-3.5" />In Review</Badge>;
         default:
             return <Badge variant="outline">{status}</Badge>;
     }
@@ -81,6 +82,7 @@ export default function AdminDashboardPage() {
                     date: app.date || 'N/A',
                     status: app.status || 'N/A',
                     role: app.role || 'N/A',
+                    applicationStep: app.applicationStep || 0
                 };
             })
         );
@@ -106,7 +108,7 @@ export default function AdminDashboardPage() {
         console.error("Error updating status: ", error);
         toast({ title: "Error", description: "Could not update status.", variant: "destructive" });
     }
-  }
+  };
 
 
   return (
@@ -147,7 +149,9 @@ export default function AdminDashboardPage() {
                         </TableCell>
                     </TableRow>
                   ) : (
-                    applications.map((app) => (
+                    applications.map((app) => {
+                      const isEligibleForReview = app.applicationStep >= 4;
+                      return (
                         <TableRow key={app.id}>
                         <TableCell className="font-medium">{app.name}</TableCell>
                         <TableCell>{app.role}</TableCell>
@@ -170,11 +174,17 @@ export default function AdminDashboardPage() {
                                     </Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => updateApplicationStatus(app.id, 'Eligible')}>
+                                <DropdownMenuItem 
+                                  onClick={() => updateApplicationStatus(app.id, 'Eligible')}
+                                  disabled={!isEligibleForReview}
+                                >
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Mark as Eligible
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => updateApplicationStatus(app.id, 'Ineligible')}>
+                                <DropdownMenuItem 
+                                  onClick={() => updateApplicationStatus(app.id, 'Ineligible')}
+                                  disabled={!isEligibleForReview}
+                                >
                                     <XCircle className="mr-2 h-4 w-4" />
                                     Mark as Ineligible
                                 </DropdownMenuItem>
@@ -182,7 +192,8 @@ export default function AdminDashboardPage() {
                             </DropdownMenu>
                         </TableCell>
                         </TableRow>
-                    )))}
+                    )})
+                  )}
                 </TableBody>
               </Table>
             </CardContent>

@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
+import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
 
@@ -112,6 +112,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [applicationStatus, setApplicationStatus] = useState<string>("");
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [fieldWorkAnswer, setFieldWorkAnswer] = useState<string | null>(null);
@@ -161,6 +162,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
          if (appData.weekends) {
           setWeekendsAnswer(appData.weekends);
         }
+        if (appData.status) {
+          setApplicationStatus(appData.status);
+        }
 
         // Pre-fill form with saved data
         job.questions.forEach(q => {
@@ -181,6 +185,20 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   useEffect(() => {
     fetchApplicationProgress();
   }, [fetchApplicationProgress]);
+
+  // Real-time listener for status changes
+  useEffect(() => {
+    if (!applicationId) return;
+
+    const unsub = onSnapshot(doc(db, "nxthire-applications", applicationId), (doc) => {
+        const data = doc.data();
+        if (data && data.status) {
+            setApplicationStatus(data.status);
+        }
+    });
+
+    return () => unsub();
+  }, [applicationId]);
     
   useEffect(() => {
     if (currentStep === 1) {
@@ -236,12 +254,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            // We just save the URL here, but don't move to the next step.
-            // The user must click "Save & Continue"
-            await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL }, false);
+            await saveApplicationProgress('In-Review', currentStep, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
-            toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
+            toast({ title: "Success", description: "Video uploaded successfully! Our team will review it.", variant: "default", className: "bg-accent text-accent-foreground" });
         }
     );
   }
@@ -275,6 +291,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
             const docRef = await addDoc(collection(db, "nxthire-applications"), applicationData);
             setApplicationId(docRef.id);
         }
+        setApplicationStatus(status);
     } catch (error) {
         console.error("Error saving application progress: ", error);
         if (shouldToast) toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
@@ -309,9 +326,13 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) {
-            // Data is already saved on upload, just proceed
-            await saveApplicationProgress('On Process', 4);
-            goToNextStep();
+            // User can now proceed only if they are eligible
+            if (applicationStatus.toLowerCase() === 'eligible') {
+                 await saveApplicationProgress('Eligible', 4);
+                 goToNextStep();
+            } else {
+                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
+            }
         } else if (currentStep === steps.length -1) {
             await finalSubmit();
         } else {
@@ -357,7 +378,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       if (isLoading || isSubmitting || isUploading) return true;
       if (currentStep === 1 && !isStep2ContinueEnabled) return true;
       if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
-      if (currentStep === 3 && !videoUrl) return true;
+      if (currentStep === 3 && (applicationStatus.toLowerCase() !== 'eligible')) return true;
       return false;
   }
 
@@ -553,7 +574,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                              <div className="flex flex-col items-center gap-4">
                                  <CheckCircle className="h-16 w-16 text-accent" />
                                  <p className="text-center font-semibold">Video Uploaded Successfully!</p>
-                                 <p className="text-sm text-muted-foreground">You can now proceed to the next step.</p>
+                                 {applicationStatus.toLowerCase() !== 'eligible' && (
+                                     <p className="text-sm text-destructive text-center">
+                                         Your assignment is under evaluation. You can proceed to the next step once your application is marked as 'Eligible' by our team.
+                                     </p>
+                                 )}
                              </div>
                          )}
 
@@ -581,5 +606,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
