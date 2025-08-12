@@ -261,8 +261,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            // On successful upload, we set the status to 'In-Review' but don't advance the step.
-            // The step number remains 3, indicating they are on the Video Assignment page.
             await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
@@ -389,13 +387,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isLoading || isSubmitting || isUploading || applicationStatus.toLowerCase() === 'ineligible') return true;
-      const stepInfo = steps[currentStep];
-      if (!stepInfo) return true;
-      if (stepInfo.id === 2 && !isStep2ContinueEnabled) return true;
-      if (stepInfo.id === 3 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
-       // For step 4 (video), disable continue if no video OR if status is not 'Eligible'
-      if (stepInfo.id === 4 && (!videoUrl || applicationStatus.toLowerCase() !== 'eligible')) return true;
+      if (isLoading || isSubmitting || isUploading) return true;
       return false;
   }
 
@@ -649,5 +641,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
