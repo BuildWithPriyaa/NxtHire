@@ -104,22 +104,26 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         const q = query(collection(db, "nxthire-applications"), where("userId", "==", userPhone), where("roleId", "==", job.id));
         const querySnapshot = await getDocs(q);
 
+        const applicationData = {
+          userId: userPhone,
+          roleId: job.id,
+          role: job.title,
+          date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+          status: status,
+          ...(answers || {}),
+        };
+
         if (querySnapshot.empty) {
             // Create new application
-            await addDoc(collection(db, "nxthire-applications"), {
-                userId: userPhone,
-                roleId: job.id,
-                role: job.title,
-                date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-                status: status,
-                answers: answers || {}
-            });
+            await addDoc(collection(db, "nxthire-applications"), applicationData);
         } else {
             // Update existing application
             const docId = querySnapshot.docs[0].id;
+            // When updating, we merge with existing data but overwrite status and new answers.
+            const existingData = querySnapshot.docs[0].data();
             await updateDoc(doc(db, "nxthire-applications", docId), {
-                status: status,
-                ...(answers && { answers: answers }) // merge answers if provided
+                ...existingData,
+                ...applicationData
             });
         }
     } catch (error) {
@@ -133,6 +137,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     if (currentStep === 0) {
       const isValid = await trigger();
       if (!isValid) return;
+      // The `handleSubmit` wrapper ensures `data` is the latest form state
       handleSubmit((data) => saveApplicationProgress('Applied', data))();
     } else {
         // For other steps, just update the status
@@ -163,9 +168,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const onSubmit = (data: FormData) => {
-    // This function is called by `processStep` for the first step
+    // This function is called by `processStep` which wraps `saveApplicationProgress`
     // The actual submission logic is in `finalSubmit`
-    console.log("Form data saved:", data);
+    console.log("Form data capture for step 1:", data);
   };
   
   const getContinueButtonText = () => {
