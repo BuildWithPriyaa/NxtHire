@@ -67,13 +67,12 @@ export function LoginForm({ userType }: LoginFormProps) {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Phone Number</FormLabel>
-                <div className="relative flex items-center">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                        <span className="text-muted-foreground sm:text-sm">+91</span>
-                    </div>
-                    <div className="absolute left-10 h-6 w-px bg-border"></div>
+                <div className="flex gap-2">
+                    <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                        +91
+                    </Button>
                     <FormControl>
-                        <Input placeholder="9876543210" {...field} className="pl-12" />
+                        <Input placeholder="9876543210" {...field} />
                     </FormControl>
                 </div>
               <FormMessage />
