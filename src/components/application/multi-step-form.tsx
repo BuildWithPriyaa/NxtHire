@@ -8,6 +8,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { CalendarIcon, Loader2 } from "lucide-react";
+import { setDoc, doc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -66,19 +68,34 @@ export function MultiStepForm() {
     }
   }, [form]);
 
-  const onSubmit = (values: FormData) => {
+  const onSubmit = async (values: FormData) => {
     setIsLoading(true);
-    console.log(values);
-    setTimeout(() => {
-      setIsLoading(false);
-      toast({
-        title: "Success!",
-        description: "Your details have been saved.",
-        variant: "default",
-        className: "bg-accent text-accent-foreground border-accent"
-      });
-      router.push("/dashboard");
-    }, 1500);
+    try {
+        await setDoc(doc(db, "nxthire-users", values.phone), {
+            fullName: values.fullName,
+            email: values.email,
+            address: values.address,
+            phone: values.phone,
+            dob: values.dob,
+            gender: values.gender,
+        });
+        toast({
+            title: "Success!",
+            description: "Your details have been saved.",
+            variant: "default",
+            className: "bg-accent text-accent-foreground border-accent"
+        });
+        router.push("/dashboard");
+    } catch (e) {
+        console.error("Error adding document: ", e);
+        toast({
+            title: "Error!",
+            description: "Could not save your details. Please try again.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   return (
