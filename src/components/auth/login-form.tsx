@@ -1,13 +1,11 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { auth } from "@/lib/firebase";
-import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,26 +40,7 @@ export function LoginForm({ userType }: LoginFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [showOtpInput, setShowOtpInput] = useState(false);
-
-  // Add a container for the reCAPTCHA verifier
-  useEffect(() => {
-    const recaptchaContainer = document.createElement("div");
-    recaptchaContainer.id = "recaptcha-container";
-    document.body.appendChild(recaptchaContainer);
-
-    window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      'size': 'invisible',
-      'callback': (response: any) => {
-        // reCAPTCHA solved, allow signInWithPhoneNumber.
-      }
-    });
-
-    return () => {
-        document.body.removeChild(recaptchaContainer);
-    }
-  }, []);
 
   const phoneForm = useForm<z.infer<typeof phoneSchema>>({
     resolver: zodResolver(phoneSchema),
@@ -77,36 +56,25 @@ export function LoginForm({ userType }: LoginFormProps) {
     },
   });
 
-  const onSendCode = async (values: z.infer<typeof phoneSchema>) => {
+  const onSendCode = (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
-    try {
-        const phoneNumber = "+91" + values.phone;
-        const appVerifier = window.recaptchaVerifier;
-        const confirmation = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-        setConfirmationResult(confirmation);
-        setShowOtpInput(true);
-        toast({
-            title: "Verification Code Sent",
-            description: "Please check your phone for the OTP.",
-        });
-    } catch (error) {
-        console.error("Error sending verification code:", error);
-        toast({
-            title: "Error",
-            description: "Failed to send verification code. Please try again.",
-            variant: "destructive",
-        });
-    } finally {
+    // Simulate sending code
+    setTimeout(() => {
         setIsLoading(false);
-    }
+        setShowOtpInput(true);
+        localStorage.setItem("userPhone", values.phone);
+        toast({
+            title: "Verification Code Sent (Simulated)",
+            description: "Please enter any 6 digits to proceed.",
+        });
+    }, 1000);
   }
 
-  const onVerifyOtp = async (values: z.infer<typeof otpSchema>) => {
-    if (!confirmationResult) return;
+  const onVerifyOtp = (values: z.infer<typeof otpSchema>) => {
     setIsLoading(true);
-    try {
-        await confirmationResult.confirm(values.otp);
-        localStorage.setItem("userPhone", phoneForm.getValues("phone"));
+    // Simulate OTP verification
+    setTimeout(() => {
+        setIsLoading(false);
         toast({
             title: "Login Successful",
             description: "You have been successfully logged in.",
@@ -119,16 +87,7 @@ export function LoginForm({ userType }: LoginFormProps) {
         } else {
             router.push("/admin/dashboard");
         }
-    } catch (error) {
-        console.error("Error verifying OTP:", error);
-        toast({
-            title: "Error",
-            description: "Invalid OTP. Please try again.",
-            variant: "destructive",
-        });
-    } finally {
-        setIsLoading(false);
-    }
+    }, 1000);
   }
   
   return (
@@ -193,6 +152,6 @@ export function LoginForm({ userType }: LoginFormProps) {
 // Add a declaration for the window property
 declare global {
     interface Window {
-        recaptchaVerifier: RecaptchaVerifier;
+        recaptchaVerifier: any;
     }
 }
