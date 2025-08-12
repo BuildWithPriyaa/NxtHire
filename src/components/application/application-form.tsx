@@ -261,7 +261,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('In-Review', 3, { videoUrl: downloadURL }, false);
+            await saveApplicationProgress('In-Review', 4, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setVideoFile(null);
             setIsUploading(false);
@@ -337,11 +337,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
              });
              goToNextStep();
         } else if (currentStep === 3) { // Step 4: Video
-             if (applicationStatus.toLowerCase() === 'eligible') {
-                 await saveApplicationProgress('Eligible', 4);
-                 goToNextStep();
+             if (!videoUrl) {
+                toast({ title: "Video Required", description: "Please upload your video assignment first."});
              } else {
-                toast({ title: "Evaluation Pending", description: "Please wait for your submission to be evaluated."})
+                await saveApplicationProgress('In-Review', 4, {}, false);
+                goToNextStep();
              }
         } else if (currentStep === 4) { // Step 5: Schedule
              await finalSubmit();
@@ -376,9 +376,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   
   const getContinueButtonText = () => {
       if (isSubmitting) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
-      const stepInfo = steps[currentStep];
-      if (!stepInfo) return "Save & Continue";
-      if (stepInfo.id === 5) return "Confirm & Submit Application";
       return "Save & Continue";
   }
 
@@ -386,7 +383,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       if (isLoading || isSubmitting || isUploading) return true;
       
       if(currentStep === 3) { // Step 4: Video
-        return !videoUrl || applicationStatus.toLowerCase() !== 'eligible';
+        return !videoUrl;
       }
       
       return false;
@@ -590,7 +587,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                              </div>
                          )}
 
-                        {videoUrl && applicationStatus.toLowerCase() === 'in-review' && (
+                        {applicationStatus.toLowerCase() === 'in-review' && (
                             <p className="text-sm font-medium text-destructive text-center mt-4">
                                 Your assignment is under evaluation. You can proceed to the next step once your application is marked as 'Eligible' by our team.
                             </p>
@@ -598,28 +595,30 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                      </div>
                 )}
                 {displayedStep?.id === 5 && (
-                     applicationStatus.toLowerCase() === 'ineligible' ? (
-                        <div>
-                            <Alert variant="destructive">
-                                <XCircle className="h-4 w-4" />
-                                <AlertTitle>Application Not Progressing</AlertTitle>
-                                <AlertDescription>
-                                    We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
-                                    {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
-                                </AlertDescription>
-                            </Alert>
-                            <Button asChild className="mt-6">
-                                <Link href="/dashboard">Back to Dashboard</Link>
-                            </Button>
-                        </div>
-                     ) : (
-                        <div className="flex items-center justify-center h-48">
-                            <p className="text-muted-foreground">This step is not yet implemented.</p>
-                        </div>
-                     )
+                    <div>
+                        {applicationStatus.toLowerCase() === 'ineligible' ? (
+                            <div>
+                                <Alert variant="destructive">
+                                    <XCircle className="h-4 w-4" />
+                                    <AlertTitle>Application Not Progressing</AlertTitle>
+                                    <AlertDescription>
+                                        We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+                                        {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+                                    </AlertDescription>
+                                </Alert>
+                                <Button asChild className="mt-6">
+                                    <Link href="/dashboard">Back to Dashboard</Link>
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-center h-48">
+                                <p className="text-muted-foreground">This step is not yet implemented.</p>
+                            </div>
+                        )}
+                    </div>
                 )}
               </CardContent>
-              { displayedStep && (
+              { displayedStep && displayedStep.id < 5 && (
                 <CardFooter className="flex justify-end">
                     <Button 
                         type="button" 
@@ -637,3 +636,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
