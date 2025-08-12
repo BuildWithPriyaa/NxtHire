@@ -29,7 +29,7 @@ export default function ApplicationProcessPage({ params }: { params: { roleId: s
       <Header />
       <main className="flex-1">
         <div className="container mx-auto max-w-4xl py-8">
-            <h1 className="text-2xl font-bold">Student Relationship Officer - Telugu</h1>
+            <h1 className="text-2xl font-bold">Student Relationship Officer</h1>
             <p className="text-muted-foreground">Application Process</p>
             <ApplicationForm job={job} />
         </div>
