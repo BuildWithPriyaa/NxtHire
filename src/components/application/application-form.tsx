@@ -58,14 +58,22 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   
+  const isExperienced = watch("fresherOrExperienced") === "Experienced";
+
   const formSchema = z.object(
     job.questions.reduce((acc, q) => {
-      // Make experience questions optional in the schema initially
-      if (q.required && !experienceQuestionIds.includes(q.id)) {
-        acc[q.id] = z.string().min(1, "Required");
-      } else {
-        acc[q.id] = z.string().optional();
+      let schema: z.ZodType<any, any> = z.string().optional();
+
+      // Make experience questions required only if 'Experienced' is selected
+      if (experienceQuestionIds.includes(q.id)) {
+        if (isExperienced) {
+          schema = z.string().min(1, "Required");
+        }
+      } else if (q.required) {
+        schema = z.string().min(1, "Required");
       }
+      
+      acc[q.id] = schema;
       return acc;
     }, {} as Record<string, z.ZodType<any, any>>)
   );
@@ -74,10 +82,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
   const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(formSchema),
-    defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {})
+    defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {}),
+    mode: "onChange" // Validate on change to remove errors immediately
   });
 
-  const isExperienced = watch("fresherOrExperienced") === "Experienced";
   
   useEffect(() => {
     if (currentStep === 1) {
@@ -97,12 +105,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
 
-  const saveApplicationProgress = useCallback(async (status: string, data?: FormData) => {
+  const saveApplicationProgress = useCallback(async (status: string, data?: Partial<FormData>) => {
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
         toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
         router.push('/login');
-        return;
+        return null;
     }
 
     try {
@@ -115,11 +123,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
           role: job.title,
           date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
           status: status,
-          ...(data || {}),
+          ...data,
         };
 
         if (querySnapshot.empty) {
-            await addDoc(collection(db, "nxthire-applications"), applicationData);
+            const docRef = await addDoc(collection(db, "nxthire-applications"), applicationData);
+            return docRef.id;
         } else {
             const docId = querySnapshot.docs[0].id;
             const existingData = querySnapshot.docs[0].data();
@@ -127,28 +136,49 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 ...existingData,
                 ...applicationData
             });
+            return docId;
         }
     } catch (error) {
         console.error("Error saving application progress: ", error);
         toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
+        return null;
     }
   }, [job.id, job.title, router, toast]);
 
   const processStep = async () => {
     if (currentStep === 0) {
-      const isValid = await trigger();
-      if (!isValid) return;
-      handleSubmit((data) => saveApplicationProgress('Applied', data))();
+        const isValid = await trigger();
+        if (!isValid) return;
+        handleSubmit((data) => {
+            const step1Data = {
+                nativeLanguage: data.nativeLanguage,
+                languageProficiency: data.languageProficiency,
+                maritalStatus: data.maritalStatus,
+                hasLaptop: data.hasLaptop,
+                isTravelOk: data.isTravelOk,
+                joiningTime: data.joiningTime,
+                fresherOrExperienced: data.fresherOrExperienced,
+                yearsOfExperience: data.yearsOfExperience,
+                edTechExperience: data.edTechExperience,
+                currentCTC: data.currentCTC,
+                previousResponsibility: data.previousResponsibility
+            }
+            saveApplicationProgress('Applied', step1Data);
+            goToNextStep();
+        })();
     } else {
         saveApplicationProgress('On Process');
+        goToNextStep();
     }
+  };
 
+  const goToNextStep = () => {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
       finalSubmit();
     }
-  };
+  }
   
   const finalSubmit = () => {
     setIsLoading(true);
@@ -166,6 +196,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const onSubmit = (data: FormData) => {
+    // This function is mainly used by handleSubmit to capture data
+    // The actual processing is now in processStep
     console.log("Form data capture for step 1:", data);
   };
   
@@ -238,12 +270,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                           <div key={q.id} className={cn("space-y-2", q.id === 'fresherOrExperienced' ? 'md:col-span-2' : '')}>
                              <Label className="font-semibold">
                                 {q.text}
-                                {q.required && <span className="text-destructive ml-1">*</span>}
+                                {q.required && !experienceQuestionIds.includes(q.id) && <span className="text-destructive ml-1">*</span>}
+                                {isExperienced && experienceQuestionIds.includes(q.id) && <span className="text-destructive ml-1">*</span>}
                             </Label>
                             <Controller
                                 name={q.id as any}
                                 control={control}
-                                rules={{ required: q.required }}
                                 render={({ field }) => (
                                     <>
                                     {q.type === 'select' && (
@@ -380,3 +412,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
