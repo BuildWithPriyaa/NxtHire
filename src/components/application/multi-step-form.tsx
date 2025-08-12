@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { CalendarIcon, Loader2 } from "lucide-react";
+import { doc, setDoc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { db } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
 
 
 const formSchema = z.object({
@@ -42,6 +45,7 @@ type FormData = z.infer<typeof formSchema>;
 
 export function MultiStepForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [userPhone, setUserPhone] = useState("");
 
@@ -64,13 +68,32 @@ export function MultiStepForm() {
     },
   });
   
-  const onSubmit = (values: FormData) => {
+  const onSubmit = async (values: FormData) => {
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await setDoc(doc(db, "candidates", values.phone), {
+        ...values,
+        dob: values.dob.toISOString(),
+      });
+
+      toast({
+        title: "Success!",
+        description: "Your details have been saved.",
+        variant: "default",
+        className: "bg-accent text-accent-foreground border-accent"
+      });
+
       router.push("/dashboard");
-    }, 1500);
+    } catch (error) {
+      console.error("Error writing document: ", error);
+       toast({
+        title: "Error",
+        description: "There was a problem saving your details.",
+        variant: "destructive",
+      });
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   return (

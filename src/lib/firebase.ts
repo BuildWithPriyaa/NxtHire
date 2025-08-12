@@ -1,0 +1,19 @@
+
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getFirestore } from "firebase/firestore";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  "projectId": "sro-portal",
+  "appId": "1:713188018465:web:376148b0d281b7238d5660",
+  "storageBucket": "sro-portal.firebasestorage.app",
+  "apiKey": "AIzaSyAJLfK4eC_w-uyr4w94OGzxWHyy6vbv8gA",
+  "authDomain": "sro-portal.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "713188018465"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app);
