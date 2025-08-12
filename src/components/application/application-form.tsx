@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
+  const [isConsentChecked, setIsConsentChecked] = useState(false);
   
   const formSchema = z.object(
     job.questions.reduce((acc, q) => {
@@ -136,6 +138,13 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       router.push("/dashboard");
     }, 1500);
   };
+  
+  const getContinueButtonText = () => {
+      if (isLoading) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+      if (currentStep === steps.length - 1) return "Confirm & Submit";
+      if (currentStep === 2) return "Agree & Continue";
+      return "Save & Continue";
+  }
 
   return (
     <div className="mt-8">
@@ -177,6 +186,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 <CardTitle>Step {steps[currentStep].id}: {steps[currentStep].name}</CardTitle>
                  {currentStep === 0 && <CardDescription>Please provide your basic information.</CardDescription>}
                  {currentStep === 1 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
+                 {currentStep === 2 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
               </CardHeader>
               <CardContent>
                 {currentStep === 0 && (
@@ -234,16 +244,66 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         </div>
                     </div>
                 )}
-                {currentStep > 1 && (
+                {currentStep === 2 && (
+                    <div className="space-y-8">
+                        <RadioGroup defaultValue="no" className="space-y-4">
+                           <div>
+                                <Label className="font-semibold">Are you comfortable with extensive field work?</Label>
+                                <div className="flex items-center space-x-4 mt-2">
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="yes" id="fieldwork-yes" />
+                                        <Label htmlFor="fieldwork-yes">Yes</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="no" id="fieldwork-no" />
+                                        <Label htmlFor="fieldwork-no">No</Label>
+                                    </div>
+                                </div>
+                           </div>
+                           <div>
+                                <Label className="font-semibold">This role requires working on weekends. Are you available?</Label>
+                                <div className="flex items-center space-x-4 mt-2">
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="yes" id="weekends-yes" />
+                                        <Label htmlFor="weekends-yes">Yes</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="no" id="weekends-no" />
+                                        <Label htmlFor="weekends-no">No</Label>
+                                    </div>
+                                </div>
+                           </div>
+                        </RadioGroup>
+
+                        <div className="items-top flex space-x-2 rounded-md border p-4">
+                            <Checkbox id="consent-checkbox" onCheckedChange={(checked) => setIsConsentChecked(!!checked)} />
+                            <div className="grid gap-1.5 leading-none">
+                                <label
+                                htmlFor="consent-checkbox"
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                >
+                                I consent to proceed with the hiring process and confirm that the information provided is accurate.
+                                </label>
+                                <p className="text-sm text-muted-foreground">
+                                By checking this box, you agree to our terms and conditions.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                {currentStep > 2 && (
                     <div className="flex items-center justify-center h-48">
                         <p className="text-muted-foreground">This step is not yet implemented.</p>
                     </div>
                 )}
               </CardContent>
               <CardFooter className="flex justify-end">
-                 <Button type="button" onClick={processStep} disabled={isLoading || (currentStep === 1 && !isStep2ContinueEnabled)}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {currentStep === steps.length - 1 ? "Confirm & Submit" : "Save & Continue"}
+                 <Button 
+                    type="button" 
+                    onClick={processStep} 
+                    disabled={isLoading || (currentStep === 1 && !isStep2ContinueEnabled) || (currentStep === 2 && !isConsentChecked)}
+                >
+                    {getContinueButtonText()}
                 </Button>
               </CardFooter>
             </form>
