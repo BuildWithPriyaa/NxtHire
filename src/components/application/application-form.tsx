@@ -236,7 +236,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL });
+            // We just save the URL here, but don't move to the next step.
+            // The user must click "Save & Continue"
+            await saveApplicationProgress('On Process', currentStep, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
             toast({ title: "Success", description: "Video uploaded successfully!", variant: "default", className: "bg-accent text-accent-foreground" });
@@ -244,22 +246,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     );
   }
 
-  const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Record<string, any>) => {
+  const saveApplicationProgress = useCallback(async (status: string, step: number, data?: Record<string, any>, shouldToast = true) => {
     const userPhone = localStorage.getItem("userPhone");
     if (!userPhone) {
-        toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
+        if (shouldToast) toast({ title: "Error", description: "You must be logged in to apply.", variant: "destructive"});
         router.push('/login');
         return;
     }
     
     // Make a copy to avoid modifying the argument directly
     const dataToSave = { ...data };
-
-    if (step === 2) {
-      dataToSave.fieldWork = fieldWorkAnswer;
-      dataToSave.weekends = weekendsAnswer;
-      dataToSave.consent = isConsentChecked;
-    }
 
     const applicationData = {
       userId: userPhone,
@@ -281,10 +277,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         }
     } catch (error) {
         console.error("Error saving application progress: ", error);
-        toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
+        if (shouldToast) toast({ title: "Error", description: "Could not save your progress.", variant: "destructive" });
         throw error; // Re-throw to be caught by caller
     }
-  }, [job.id, job.title, router, toast, applicationId, isConsentChecked, fieldWorkAnswer, weekendsAnswer]);
+  }, [job.id, job.title, router, toast, applicationId]);
 
   const processStep = async () => {
     setIsSubmitting(true);
@@ -306,8 +302,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 goToNextStep();
             })();
         } else if (currentStep === 2) {
-             await saveApplicationProgress('On Process', 3);
+             await saveApplicationProgress('On Process', 3, { 
+                fieldWork: fieldWorkAnswer, 
+                weekends: weekendsAnswer, 
+                consent: isConsentChecked 
+             });
              goToNextStep();
+        } else if (currentStep === 3) {
+            // Data is already saved on upload, just proceed
+            await saveApplicationProgress('On Process', 4);
+            goToNextStep();
         } else if (currentStep === steps.length -1) {
             await finalSubmit();
         } else {
@@ -577,3 +581,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
