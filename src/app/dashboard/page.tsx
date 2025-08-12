@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,21 +7,24 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Briefcase, FileText, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useEffect, useState } from "react";
 
 // Mock data
 const activeRoles = [
   {
     id: "sro-1",
-    title: "School Resource Officer (SRO)",
+    title: "Student Relationship Officer (SRO)",
     location: "Anytown School District",
     requirements: ["POST Certified", "3+ years experience", "Experience with youth"],
   },
 ];
 
-const myApplications = [
-    // Initially empty. Example of a filled state:
-    // { id: 'app-123', role: 'School Resource Officer', date: '2023-10-26', status: 'Eligible' }
-];
+type Application = {
+    id: string;
+    role: string;
+    date: string;
+    status: string;
+}
 
 const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
@@ -36,6 +41,15 @@ const getStatusBadge = (status: string) => {
 
 
 export default function DashboardPage() {
+  const [myApplications, setMyApplications] = useState<Application[]>([]);
+
+  useEffect(() => {
+    const storedApplications = localStorage.getItem("myApplications");
+    if (storedApplications) {
+      setMyApplications(JSON.parse(storedApplications));
+    }
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />

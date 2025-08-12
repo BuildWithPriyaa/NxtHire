@@ -9,11 +9,11 @@ import Link from "next/link";
 // Mock Data for the job
 const jobDetails = {
     id: "sro-1",
-    title: "School Resource Officer (SRO)",
+    title: "Student Relationship Officer (SRO)",
     location: "Anytown School District",
     department: "Police Department Partnership",
     type: "Full-time",
-    description: "Seeking a dedicated and experienced law enforcement officer to serve as a School Resource Officer. The SRO will be responsible for ensuring the safety and security of students, staff, and school property, as well as fostering positive relationships within the school community. This role involves law enforcement, mentoring, and education to create a safe learning environment.",
+    description: "Seeking a dedicated and experienced law enforcement officer to serve as a Student Relationship Officer. The SRO will be responsible for ensuring the safety and security of students, staff, and school property, as well as fostering positive relationships within the school community. This role involves law enforcement, mentoring, and education to create a safe learning environment.",
     responsibilities: [
         "Provide a visible law enforcement presence on campus.",
         "Respond to incidents and emergencies.",
@@ -64,7 +64,7 @@ export default function JobDetailsPage({ params }: { params: { roleId: string } 
                             <CardDescription className="mt-1">{jobDetails.location} - {jobDetails.department}</CardDescription>
                         </div>
                         <div className="mt-4 flex gap-2 md:mt-0">
-                           <JobApplicationDialog questions={jobDetails.questions} />
+                           <JobApplicationDialog questions={jobDetails.questions} jobTitle={jobDetails.title} />
                         </div>
                     </div>
                     <div className="mt-4 flex gap-2">

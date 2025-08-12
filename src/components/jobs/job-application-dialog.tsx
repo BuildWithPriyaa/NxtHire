@@ -29,6 +29,7 @@ type Question = {
 
 interface JobApplicationDialogProps {
   questions: Question[];
+  jobTitle: string;
 }
 
 type FormData = {
@@ -39,7 +40,7 @@ type FormErrors = {
   [key: string]: string | null;
 }
 
-export function JobApplicationDialog({ questions }: JobApplicationDialogProps) {
+export function JobApplicationDialog({ questions, jobTitle }: JobApplicationDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState<FormData>({});
@@ -84,15 +85,27 @@ export function JobApplicationDialog({ questions }: JobApplicationDialogProps) {
     setTimeout(() => {
         setIsLoading(false);
         setIsOpen(false);
+        
+        const newApplication = {
+            id: `app-${Date.now()}`,
+            role: jobTitle,
+            date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric'}),
+            status: 'In-Review'
+        };
+
+        const existingApplications = JSON.parse(localStorage.getItem("myApplications") || "[]");
+        localStorage.setItem("myApplications", JSON.stringify([...existingApplications, newApplication]));
+
         setFormData({});
         setErrors({});
+
         toast({
             title: "Application Submitted!",
             description: "Your application for the SRO role has been received.",
             variant: "default",
             className: "bg-accent text-accent-foreground border-accent"
         });
-        // In a real app, you might want to update the applications list on the dashboard
+
         router.push("/dashboard");
     }, 1500);
   }
@@ -104,7 +117,7 @@ export function JobApplicationDialog({ questions }: JobApplicationDialogProps) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Apply for SRO Role</DialogTitle>
+          <DialogTitle>Apply for {jobTitle}</DialogTitle>
           <DialogDescription>
             Please answer the following questions to complete your application.
           </DialogDescription>
