@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format } from "date-fns";
 import { db } from "@/lib/firebase";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc, Timestamp } from "firebase/firestore";
 
 import { Header } from "@/components/header";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,7 @@ export default function ProfilePage() {
           email: userData.email,
           address: userData.address,
           // Firestore timestamp needs to be converted to a Date object
-          dob: userData.dob?.toDate ? userData.dob.toDate() : new Date(userData.dob),
+          dob: userData.dob instanceof Timestamp ? userData.dob.toDate() : new Date(userData.dob),
           gender: userData.gender,
         });
       } else {

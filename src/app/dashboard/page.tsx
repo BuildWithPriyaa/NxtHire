@@ -11,7 +11,7 @@ import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc, Timestamp } from "firebase/firestore";
 
 
 // Mock data for active roles
@@ -35,6 +35,7 @@ type Application = {
 
 type UserProfile = {
     gender?: string;
+    dob?: Timestamp;
     // other fields can be added here if needed
 }
 
@@ -53,6 +54,16 @@ const getStatusBadge = (status: string) => {
         default:
             return <Badge variant="outline">{status}</Badge>;
     }
+}
+
+const getAge = (birthDate: Date) => {
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+    }
+    return age;
 }
 
 
@@ -175,9 +186,15 @@ export default function DashboardPage() {
                     const hasApplied = !!application;
                     const onProcess = application?.status === 'On Process';
                     
-                    // SRO specific gender check
-                    const isSRO = role.id === 'sro-1';
-                    const isEligibleByGender = !isSRO || (userProfile?.gender === 'male');
+                    // SRO specific eligibility checks
+                    let isEligible = true;
+                    if (role.id === 'sro-1') {
+                        const userAge = userProfile?.dob ? getAge(userProfile.dob.toDate()) : null;
+                        const isGenderEligible = userProfile?.gender === 'male';
+                        const isAgeEligible = userAge !== null && userAge < 30;
+                        isEligible = isGenderEligible && isAgeEligible;
+                    }
+
 
                     let buttonText = "View & Apply";
                     let buttonDisabled = false;
@@ -200,7 +217,7 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                             {!isEligibleByGender ? (
+                             {!isEligible ? (
                                 <Button className="mt-2 w-full" variant="secondary" disabled>
                                     Not Eligible for this role
                                 </Button>
