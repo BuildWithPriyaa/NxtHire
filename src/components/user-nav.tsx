@@ -60,71 +60,76 @@ export function UserNav() {
           setUser(null); // Set to null on error
         }
       } else {
-         router.push('/login');
+         // If no phone in storage, no user is logged in.
+         // Redirecting should happen on pages that require auth, not here.
+         setUser(null);
       }
       setIsLoading(false);
     };
 
     fetchUserData();
-  }, [router]);
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("userPhone");
     router.push("/login");
   }
 
+  // If loading, show a loader in the trigger area
+  if (isLoading) {
+    return (
+        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+            <Loader2 className="h-5 w-5 animate-spin" />
+        </Button>
+    )
+  }
+
+  // If not logged in, show a login button
+  if (!user) {
+      return (
+          <Button variant="outline" onClick={() => router.push('/login')}>
+              Login
+          </Button>
+      )
+  }
+  
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-          {isLoading ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
-          ) : (
             <Avatar className="h-9 w-9">
               <AvatarImage src="/avatars/01.png" alt={`@${user?.fullName}`} />
-              <AvatarFallback>{user ? getInitials(user.fullName) : '...'}</AvatarFallback>
+              <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
             </Avatar>
-          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end" forceMount>
-        {isLoading ? (
-             <div className="flex items-center justify-center p-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-             </div>
-        ) : user ? (
-            <>
-                <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.fullName}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
-                    {user.email}
-                    </p>
-                </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                <DropdownMenuItem>
-                    <User className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                    <Settings className="mr-2 h-4 w-4" />
-                    <span>Settings</span>
-                </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span>Log out</span>
-                </DropdownMenuItem>
-            </>
-        ) : (
-             <DropdownMenuItem onClick={handleLogout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Log in</span>
-            </DropdownMenuItem>
-        )}
+        <DropdownMenuLabel className="font-normal">
+        <div className="flex flex-col space-y-1">
+            <p className="text-sm font-medium leading-none">{user.fullName}</p>
+            <p className="text-xs leading-none text-muted-foreground">
+            {user.email}
+            </p>
+        </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+        <DropdownMenuItem asChild>
+            <Link href="/profile">
+                <User className="mr-2 h-4 w-4" />
+                <span>Profile</span>
+            </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem>
+            <Settings className="mr-2 h-4 w-4" />
+            <span>Settings</span>
+        </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={handleLogout}>
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Log out</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
