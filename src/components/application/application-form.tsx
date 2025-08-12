@@ -261,6 +261,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            // Just save the video URL, don't change step or status here
             await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL }, false);
             setVideoUrl(downloadURL);
             setIsUploading(false);
@@ -278,7 +279,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         return;
     }
     
-    // Make a copy to avoid modifying the argument directly
     const dataToSave = { ...data };
 
     const newApplicationData = {
@@ -294,7 +294,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     try {
         if (applicationId) {
             const docRef = doc(db, "nxthire-applications", applicationId);
-            await updateDoc(docRef, newApplicationData);
+            await updateDoc(docRef, { ...applicationData, ...newApplicationData });
         } else {
             const docRef = await addDoc(collection(db, "nxthire-applications"), newApplicationData);
             setApplicationId(docRef.id);
@@ -382,6 +382,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
   const isContinueDisabled = () => {
       if (isLoading || isSubmitting || isUploading) return true;
+      if (currentStep === 1 && !isStep2ContinueEnabled) return true;
+      if (currentStep === 2 && (!isConsentChecked || !fieldWorkAnswer || !weekendsAnswer)) return true;
       return false;
   }
 
@@ -458,7 +460,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 1 && <CardDescription>Please provide your basic information.</CardDescription>}
                  {displayedStep?.id === 2 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
                  {displayedStep?.id === 3 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
-                 {displayedStep?.id === 4 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). The AI will check for speech clarity and correctness.</CardDescription>}
+                 {displayedStep?.id === 4 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). After uploading, click 'Save & Continue'.</CardDescription>}
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
@@ -601,6 +603,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                              <div className="flex flex-col items-center gap-4">
                                  <CheckCircle className="h-16 w-16 text-accent" />
                                  <p className="text-center font-semibold">Video Uploaded Successfully!</p>
+                                 <p className="text-sm text-muted-foreground">You may now proceed to the next step.</p>
                              </div>
                          )}
 
@@ -617,7 +620,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     <Button 
                         type="button" 
                         onClick={processStep} 
-                        disabled={isContinueDisabled()}
+                        disabled={isSubmitting || isUploading || isLoading}
                     >
                         {getContinueButtonText()}
                     </Button>
@@ -630,5 +633,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
