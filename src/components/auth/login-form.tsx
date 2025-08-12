@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,25 +44,45 @@ export function LoginForm({ userType }: LoginFormProps) {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof phoneSchema>) => {
+  const onSubmit = async (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
+    
     // Simulate logging in
-    setTimeout(() => {
-        setIsLoading(false);
-        localStorage.setItem("userPhone", values.phone);
-        toast({
-            title: "Login Successful",
-            description: "You have been successfully logged in.",
-            variant: "default",
-            className: "bg-accent text-accent-foreground border-accent"
-        });
+    localStorage.setItem("userPhone", values.phone);
+    toast({
+        title: "Login Successful",
+        description: "You have been successfully logged in.",
+        variant: "default",
+        className: "bg-accent text-accent-foreground border-accent"
+    });
 
-        if (userType === 'candidate') {
-            router.push("/application");
+    if (userType === 'admin') {
+        router.push("/admin/dashboard");
+        setIsLoading(false);
+        return;
+    }
+
+    try {
+        const userDocRef = doc(db, "nxthire-users", values.phone);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+            router.push("/dashboard");
         } else {
-            router.push("/admin/dashboard");
+            router.push("/application");
         }
-    }, 1000);
+    } catch (error) {
+        console.error("Error checking user existence: ", error);
+        toast({
+            title: "Error",
+            description: "Could not verify user status. Please try again.",
+            variant: "destructive",
+        });
+        // Default to application form on error
+        router.push("/application");
+    } finally {
+        setIsLoading(false);
+    }
   }
   
   return (
@@ -93,11 +115,4 @@ export function LoginForm({ userType }: LoginFormProps) {
         </Form>
     </div>
   );
-}
-
-// Add a declaration for the window property
-declare global {
-    interface Window {
-        recaptchaVerifier: any;
-    }
 }
