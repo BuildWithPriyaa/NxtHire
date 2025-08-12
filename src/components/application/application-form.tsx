@@ -387,7 +387,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const isContinueDisabled = () => {
-      if (isSubmitting) return true;
+      if (isSubmitting || applicationStatus.toLowerCase() === 'ineligible') return true;
       
       if(currentStep === 1) { // Step 2: Webinar
         return !isStep2ContinueEnabled;
@@ -460,7 +460,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {applicationStatus.toLowerCase() === 'ineligible' && currentStep >= 0 && displayedStep?.id !== 5 ? (
+                {applicationStatus.toLowerCase() === 'ineligible' && currentStep > 0 && currentStep < 3 ? (
                     <Alert variant="destructive">
                         <XCircle className="h-4 w-4" />
                         <AlertTitle>Application Not Progressing</AlertTitle>
@@ -647,7 +647,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 </>
                 )}
               </CardContent>
-              { displayedStep && displayedStep.id < 5 && applicationStatus.toLowerCase() !== 'ineligible' && (
+              { displayedStep && displayedStep.id < 4 && (
                 <CardFooter className="flex justify-end">
                     <Button 
                         type="button" 
@@ -665,3 +665,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
