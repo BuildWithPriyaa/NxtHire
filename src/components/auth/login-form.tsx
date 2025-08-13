@@ -170,7 +170,7 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
     <div>
         <div id="recaptcha-container"></div>
         {!showOtpForm ? (
-            <Form {...phoneForm}>
+            <Form {...phoneForm} key="phone-form">
                 <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6">
                     <FormField
                     control={phoneForm.control}
@@ -183,7 +183,7 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
                                     +91
                                 </Button>
                                 <FormControl>
-                                    <Input placeholder="9876543210" {...field} />
+                                    <Input placeholder="9876543210" {...field} autoComplete="tel"/>
                                 </FormControl>
                             </div>
                         <FormMessage />
@@ -197,7 +197,7 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
                 </form>
             </Form>
         ) : (
-             <Form {...otpForm}>
+             <Form {...otpForm} key="otp-form">
                 <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6">
                     <FormField
                     control={otpForm.control}
@@ -206,7 +206,7 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
                         <FormItem>
                             <FormLabel>Enter OTP</FormLabel>
                             <FormControl>
-                                <Input placeholder="123456" {...field} />
+                                <Input placeholder="123456" {...field} autoComplete="off"/>
                             </FormControl>
                             <FormMessage />
                         </FormItem>

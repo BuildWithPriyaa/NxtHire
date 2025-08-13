@@ -42,6 +42,11 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [userPhone, setUserPhone] = useState<string | null>(null);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const form = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
@@ -81,14 +86,16 @@ export default function ProfilePage() {
   }, [form, router, toast]);
 
   useEffect(() => {
-    const phone = localStorage.getItem("userPhone");
-    if (phone) {
-      setUserPhone(phone);
-      fetchUserData(phone);
-    } else {
-      router.push('/login');
+    if (isClient) {
+      const phone = localStorage.getItem("userPhone");
+      if (phone) {
+        setUserPhone(phone);
+        fetchUserData(phone);
+      } else {
+        router.push('/login');
+      }
     }
-  }, [fetchUserData, router]);
+  }, [fetchUserData, router, isClient]);
 
 
   const handleSaveChanges = async (data: ProfileFormData) => {
@@ -112,7 +119,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (isLoading) {
+  if (!isClient || isLoading) {
     return (
         <div className="flex min-h-screen flex-col">
             <Header />

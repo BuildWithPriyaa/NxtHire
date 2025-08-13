@@ -1,17 +1,28 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoginForm } from "./login-form";
 import { Button } from "../ui/button";
 import { ArrowLeft } from "lucide-react";
+import { Skeleton } from "../ui/skeleton";
 
 export function UnifiedLoginForm() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
 
   const handleBack = () => {
     setStep('phone');
+  }
+
+  if (!isClient) {
+    return <Skeleton className="h-[240px] w-full" />;
   }
 
   return (

@@ -1,9 +1,12 @@
 
+"use client";
+
 import { ApplicationForm } from "@/components/application/application-form";
 import { Header } from "@/components/header";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 // Mock Data for the job - in a real app, this would be fetched
 const jobDetails = {
@@ -28,6 +31,24 @@ const jobDetails = {
 export default function ApplicationProcessPage({ params }: { params: { roleId: string } }) {
   // Fetch job details based on params.roleId
   const job = jobDetails;
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return (
+        <div className="flex min-h-screen flex-col bg-background text-foreground">
+          <Header />
+           <main className="flex-1">
+            <div className="flex flex-1 items-center justify-center p-24">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          </main>
+        </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">

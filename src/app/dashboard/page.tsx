@@ -72,6 +72,11 @@ export default function DashboardPage() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false)
+
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
@@ -113,12 +118,26 @@ export default function DashboardPage() {
   }, [router]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+    if (isClient) {
+      fetchDashboardData();
+    }
+  }, [fetchDashboardData, isClient]);
 
   const handleApplicationClick = (roleId: string) => {
     router.push(`/application/${roleId}`);
   }
+  
+  if (!isClient) {
+    return (
+        <div className="flex min-h-screen flex-col">
+            <Header />
+            <div className="flex flex-1 items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        </div>
+    )
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col">

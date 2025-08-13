@@ -5,7 +5,7 @@ import { Header } from "@/components/header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
 import { db } from "@/lib/firebase";
@@ -48,6 +48,11 @@ const jobDetails = {
 export default function JobDetailsPage({ params: { roleId } }: { params: { roleId: string } }) {
   const [hasApplied, setHasApplied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   const checkApplicationStatus = useCallback(async () => {
     setIsLoading(true);
@@ -65,8 +70,21 @@ export default function JobDetailsPage({ params: { roleId } }: { params: { roleI
   }, [roleId]);
 
   useEffect(() => {
-    checkApplicationStatus();
-  }, [checkApplicationStatus]);
+    if(isClient) {
+      checkApplicationStatus();
+    }
+  }, [checkApplicationStatus, isClient]);
+
+  if (!isClient) {
+    return (
+        <div className="flex min-h-screen flex-col">
+            <Header />
+            <div className="flex flex-1 items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -39,6 +39,11 @@ export function UserNav() {
   const [user, setUser] = useState<UserData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   useEffect(() => {
     const fetchUserData = async () => {
@@ -67,16 +72,18 @@ export function UserNav() {
       setIsLoading(false);
     };
 
-    fetchUserData();
-  }, []);
+    if (isClient) {
+        fetchUserData();
+    }
+  }, [isClient]);
 
   const handleLogout = () => {
     localStorage.removeItem("userPhone");
     router.push("/login");
   }
 
-  // If loading, show a loader in the trigger area
-  if (isLoading) {
+  // If not a client yet, or loading, show a loader
+  if (!isClient || isLoading) {
     return (
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
             <Loader2 className="h-5 w-5 animate-spin" />
