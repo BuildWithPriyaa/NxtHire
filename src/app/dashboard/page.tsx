@@ -204,24 +204,23 @@ export default function DashboardPage() {
                     const application = myApplications.find(app => app.roleId === role.id);
                     const hasApplied = !!application;
                     const onProcess = application?.status === 'On Process';
-                    const isInelegible = application?.status === 'Ineligible';
+                    const isRejected = application?.status === 'Ineligible';
                     
-                    // SRO specific eligibility checks
-                    let isEligible = true;
-                    if (role.id === 'sro-1') {
-                        const userAge = userProfile?.dob ? getAge(userProfile.dob.toDate()) : null;
-                        const isGenderEligible = userProfile?.gender === 'male';
+                    // SRO specific eligibility checks (pre-application gate)
+                    let isEligibleForRole = true;
+                    if (role.id === 'sro-1' && userProfile) {
+                        const userAge = userProfile.dob ? getAge(userProfile.dob.toDate()) : null;
+                        const isGenderEligible = userProfile.gender === 'male';
                         const isAgeEligible = userAge !== null && userAge < 30;
-                        isEligible = isGenderEligible && isAgeEligible;
+                        isEligibleForRole = isGenderEligible && isAgeEligible;
                     }
-
 
                     let buttonText = "View & Apply";
                     let buttonDisabled = false;
                     let buttonVariant: "default" | "secondary" = "default";
-                    let href = `/jobs/${role.id}`;
+                    let href = `/application/${role.id}`;
 
-                    if (isInelegible) {
+                    if (isRejected) {
                         buttonText = "Re-apply";
                         href = `/application/${role.id}`;
                     } else if (onProcess) {
@@ -240,14 +239,14 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                             {!isEligible && !isInelegible && !onProcess && !hasApplied ? (
+                             {!isEligibleForRole && !hasApplied ? (
                                 <Button className="mt-2 w-full" variant="secondary" disabled>
                                     Not Eligible for this role
                                 </Button>
                             ) : (
                                 <Button asChild className="mt-2 w-full" variant={buttonVariant} disabled={buttonDisabled}>
                                     <Link href={href} className="flex items-center gap-2">
-                                        {isInelegible && <RefreshCw className="h-4 w-4" />}
+                                        {isRejected && <RefreshCw className="h-4 w-4" />}
                                         {buttonText}
                                     </Link>
                                 </Button>

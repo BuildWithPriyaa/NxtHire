@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot, serverTimestamp, writeBatch } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -312,29 +312,43 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const handleReapply = async () => {
     if (!applicationId) return;
     
-    // Define which fields to reset based on the step
-    let fieldsToReset: Record<string, any> = { rejectionReason: null };
+    setIsSubmitting(true);
+    let fieldsToReset: Record<string, any> = { status: 'On Process', rejectionReason: null };
+
     if (currentStep === 0) {
-        fieldsToReset = {...fieldsToReset, hasLaptop: "", hasTwoWheeler: "", languageProficiency: "" };
-        setValue('hasLaptop', '');
-        setValue('hasTwoWheeler', '');
-        setValue('languageProficiency', '');
+        // Reset specific fields for Step 1
+        const fields = ['hasLaptop', 'hasTwoWheeler', 'languageProficiency'];
+        fields.forEach(f => {
+            fieldsToReset[f] = "";
+            setValue(f as any, "");
+        });
     } else if (currentStep === 2) {
-        fieldsToReset = {...fieldsToReset, fieldWork: null, weekends: null, consent: false };
+        // Reset specific fields for Step 3
+        fieldsToReset = { ...fieldsToReset, fieldWork: null, weekends: null, consent: false };
         setFieldWorkAnswer(null);
         setWeekendsAnswer(null);
         setIsConsentChecked(false);
     }
     
     try {
-        await saveApplicationProgress('On Process', currentStep, fieldsToReset);
+        const appDocRef = doc(db, "nxthire-applications", applicationId);
+        const batch = writeBatch(db);
+        batch.update(appDocRef, fieldsToReset);
+        await batch.commit();
+
+        // Manually update local state as onSnapshot might be slow
+        setApplicationData(prev => ({...prev, ...fieldsToReset}));
+        
         toast({
             title: "You can now re-apply",
             description: "Please correct your information and submit again.",
             className: "bg-accent text-accent-foreground"
         });
     } catch (error) {
-        // Error already handled by saveApplicationProgress
+        console.error("Error during re-application:", error);
+        toast({ title: "Error", description: "Could not process re-application. Please try again.", variant: "destructive"});
+    } finally {
+        setIsSubmitting(false);
     }
   }
 
@@ -357,7 +371,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 
                 if (data.hasLaptop === 'No' || data.hasTwoWheeler === 'No' || !['Excellent', 'Good'].includes(data.languageProficiency as string)) {
                      const reason = "Laptop, two-wheeler, and good/excellent language proficiency are mandatory.";
-                     await saveApplicationProgress('Ineligible', 0, { ...step1Data, rejectionReason: reason });
+                     await saveApplicationProgress('Ineligible', 0, { ...step1Data, rejectionReason: reason }, false);
                 } else {
                     await saveApplicationProgress('On Process', 1, step1Data);
                     goToNextStep();
@@ -377,7 +391,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 goToNextStep();
             } else {
                 const reason = "Candidate did not consent to all terms.";
-                await saveApplicationProgress('Ineligible', 2, { ...dataToSave, rejectionReason: reason });
+                await saveApplicationProgress('Ineligible', 2, { ...dataToSave, rejectionReason: reason }, false);
             }
         } else if (currentStep === 3) { // Step 4: Video
             await saveApplicationProgress('In-Review', 4, { videoUrl });
@@ -424,18 +438,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }
 
   const renderRejectionAlert = () => (
-     <Alert variant="destructive">
+     <Alert variant="destructive" className="mt-6">
         <XCircle className="h-4 w-4" />
         <AlertTitle>Application Not Progressing</AlertTitle>
         <AlertDescription>
-            We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+            We regret to inform you that after careful consideration, we will not be moving forward with your application at this time based on your responses.
             {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
             <div className="mt-4 flex gap-2">
-                <Button onClick={handleReapply} variant="secondary">
-                    <RefreshCw className="mr-2 h-4 w-4" /> Re-apply
-                </Button>
-                 <Button asChild variant="outline">
-                    <Link href="/dashboard">Back to Dashboard</Link>
+                <Button onClick={handleReapply} variant="secondary" disabled={isSubmitting}>
+                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <RefreshCw className="mr-2 h-4 w-4" />}
+                     Correct & Re-apply
                 </Button>
             </div>
         </AlertDescription>
@@ -462,11 +474,12 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               <div
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-full border-2",
-                  index <= currentStep ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground text-muted-foreground",
-                  isApplicationIneligible && index >= currentStep ? "border-destructive bg-destructive" : ""
+                  index < currentStep ? "border-primary bg-primary text-primary-foreground" :
+                  index === currentStep && !isApplicationIneligible ? "border-primary bg-primary text-primary-foreground" :
+                  isApplicationIneligible && index === currentStep ? "border-destructive bg-destructive text-destructive-foreground" : "border-muted-foreground text-muted-foreground"
                 )}
               >
-                {isApplicationIneligible && index >= currentStep ? <XCircle className="h-5 w-5" /> : (index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>)}
+                {isApplicationIneligible && index === currentStep ? <XCircle className="h-5 w-5" /> : (index < currentStep ? <CheckCircle className="h-5 w-5" /> : <span>{step.id}</span>)}
               </div>
               <p className={cn("mt-2 text-sm text-center", index <= currentStep ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {step.name}
@@ -499,7 +512,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               </CardHeader>
               <CardContent className="min-h-[400px]">
                 {displayedStep?.id === 1 && (
-                  isApplicationIneligible ? renderRejectionAlert() : (
+                   <>
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {job.questions.map(q => {
                       if (experienceQuestionIds.includes(q.id) && !isExperienced) {
@@ -518,7 +531,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                 render={({ field }) => (
                                     <>
                                     {q.type === 'select' && (
-                                        <Select onValueChange={field.onChange} value={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value} disabled={isApplicationIneligible}>
                                         <SelectTrigger>
                                             <SelectValue placeholder={`Select ${q.text}`} />
                                         </SelectTrigger>
@@ -528,7 +541,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                         </Select>
                                     )}
                                     {q.type === 'radio' && (
-                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4">
+                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4" disabled={isApplicationIneligible}>
                                         {q.options.map(opt => (
                                             <div key={opt} className="flex items-center space-x-2">
                                             <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
@@ -545,7 +558,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                       );
                     })}
                   </div>
-                  )
+                  {isApplicationIneligible && renderRejectionAlert()}
+                  </>
                 )}
                 {displayedStep?.id === 2 && (
                     <div className="flex flex-col items-center justify-center">
@@ -666,7 +680,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     </div>
                 )}
               </CardContent>
-              { displayedStep && displayedStep.id < 4 && (
+              { displayedStep && displayedStep.id < 4 && !isApplicationIneligible && (
                 <CardFooter className="flex justify-end">
                     <Button 
                         type="button" 
@@ -674,6 +688,9 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                         disabled={isContinueDisabled()}
                     >
                         {getContinueButtonText()}
+                        <span className="ml-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </span>
                     </Button>
                 </CardFooter>
               )}
