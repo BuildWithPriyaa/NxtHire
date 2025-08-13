@@ -7,7 +7,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle, Circle, Loader2, UploadCloud, XCircle } from "lucide-react";
+import { CheckCircle, Circle, Loader2, UploadCloud, XCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Input } from "../ui/input";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot } from "firebase/firestore";
+import { collection, addDoc, query, where, getDocs, updateDoc, doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Progress } from "../ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -126,7 +126,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
 
 
-  const { control, handleSubmit, trigger, watch, formState: { errors }, setValue } = useForm<FormData>({
+  const { control, handleSubmit, trigger, watch, formState: { errors }, setValue, reset } = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: job.questions.reduce((acc, q) => ({...acc, [q.id]: ''}), {}),
     mode: "onChange"
@@ -287,6 +287,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       roleId: job.id,
       role: job.title,
       date: applicationData?.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      updatedAt: serverTimestamp(),
       status: status,
       applicationStep: step,
       ...dataToSave,
@@ -308,6 +309,35 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }, [job.id, job.title, router, toast, applicationId, applicationData]);
 
+  const handleReapply = async () => {
+    if (!applicationId) return;
+    
+    // Define which fields to reset based on the step
+    let fieldsToReset: Record<string, any> = { rejectionReason: null };
+    if (currentStep === 0) {
+        fieldsToReset = {...fieldsToReset, hasLaptop: "", hasTwoWheeler: "", languageProficiency: "" };
+        setValue('hasLaptop', '');
+        setValue('hasTwoWheeler', '');
+        setValue('languageProficiency', '');
+    } else if (currentStep === 2) {
+        fieldsToReset = {...fieldsToReset, fieldWork: null, weekends: null, consent: false };
+        setFieldWorkAnswer(null);
+        setWeekendsAnswer(null);
+        setIsConsentChecked(false);
+    }
+    
+    try {
+        await saveApplicationProgress('On Process', currentStep, fieldsToReset);
+        toast({
+            title: "You can now re-apply",
+            description: "Please correct your information and submit again.",
+            className: "bg-accent text-accent-foreground"
+        });
+    } catch (error) {
+        // Error already handled by saveApplicationProgress
+    }
+  }
+
   const processStep = async () => {
     if (isApplicationIneligible) return;
     setIsSubmitting(true);
@@ -328,12 +358,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 if (data.hasLaptop === 'No' || data.hasTwoWheeler === 'No' || !['Excellent', 'Good'].includes(data.languageProficiency as string)) {
                      const reason = "Laptop, two-wheeler, and good/excellent language proficiency are mandatory.";
                      await saveApplicationProgress('Ineligible', 0, { ...step1Data, rejectionReason: reason });
-                     toast({
-                         title: "Application Ineligible",
-                         description: reason,
-                         variant: "destructive",
-                         duration: 5000,
-                     });
                 } else {
                     await saveApplicationProgress('On Process', 1, step1Data);
                     goToNextStep();
@@ -399,6 +423,25 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       return false;
   }
 
+  const renderRejectionAlert = () => (
+     <Alert variant="destructive">
+        <XCircle className="h-4 w-4" />
+        <AlertTitle>Application Not Progressing</AlertTitle>
+        <AlertDescription>
+            We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
+            {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
+            <div className="mt-4 flex gap-2">
+                <Button onClick={handleReapply} variant="secondary">
+                    <RefreshCw className="mr-2 h-4 w-4" /> Re-apply
+                </Button>
+                 <Button asChild variant="outline">
+                    <Link href="/dashboard">Back to Dashboard</Link>
+                </Button>
+            </div>
+        </AlertDescription>
+    </Alert>
+  );
+
   if (isLoading) {
     return (
         <div className="flex flex-1 items-center justify-center p-24">
@@ -455,21 +498,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
-                {isApplicationIneligible && currentStep === 0 ? (
-                    <Alert variant="destructive">
-                        <XCircle className="h-4 w-4" />
-                        <AlertTitle>Application Not Progressing</AlertTitle>
-                        <AlertDescription>
-                            We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
-                            {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
-                            <Button asChild variant="secondary" className="mt-4">
-                                <Link href="/dashboard">Back to Dashboard</Link>
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                ) : (
-                <>
                 {displayedStep?.id === 1 && (
+                  isApplicationIneligible ? renderRejectionAlert() : (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {job.questions.map(q => {
                       if (experienceQuestionIds.includes(q.id) && !isExperienced) {
@@ -515,6 +545,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                       );
                     })}
                   </div>
+                  )
                 )}
                 {displayedStep?.id === 2 && (
                     <div className="flex flex-col items-center justify-center">
@@ -576,19 +607,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                             </div>
                         </div>
 
-                        {isApplicationIneligible && (
-                             <Alert variant="destructive">
-                                <XCircle className="h-4 w-4" />
-                                <AlertTitle>Application Not Progressing</AlertTitle>
-                                <AlertDescription>
-                                    We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
-                                    {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
-                                    <Button asChild variant="secondary" className="mt-4">
-                                        <Link href="/dashboard">Back to Dashboard</Link>
-                                    </Button>
-                                </AlertDescription>
-                            </Alert>
-                        )}
+                        {isApplicationIneligible && renderRejectionAlert()}
                     </div>
                 )}
                 {displayedStep?.id === 4 && (
@@ -630,14 +649,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 {displayedStep?.id === 5 && (
                     <div>
                         {applicationStatus.toLowerCase() === 'ineligible' ? (
-                             <Alert variant="destructive">
-                                 <XCircle className="h-4 w-4" />
-                                 <AlertTitle>Application Not Progressing</AlertTitle>
-                                 <AlertDescription>
-                                     We regret to inform you that after careful consideration, we will not be moving forward with your application at this time.
-                                     {rejectionReason && <p className="mt-2"><strong>Reason:</strong> {rejectionReason}</p>}
-                                 </AlertDescription>
-                             </Alert>
+                             renderRejectionAlert()
                         ) : applicationStatus.toLowerCase() === 'eligible' ? (
                             <div className="flex flex-col items-center justify-center h-48">
                                 <CheckCircle className="h-12 w-12 text-accent mb-4" />
@@ -652,8 +664,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                             </div>
                         )}
                     </div>
-                )}
-                </>
                 )}
               </CardContent>
               { displayedStep && displayedStep.id < 4 && (

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2 } from "lucide-react";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
@@ -42,15 +42,15 @@ type UserProfile = {
 const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
         case 'applied':
-             return <Badge variant="default" className="bg-blue-500 text-white hover:bg-blue-500/80"><Pencil className="mr-2 h-4 w-4" />Applied</Badge>;
+             return <Badge variant="default" className="bg-blue-500 text-white hover:bg-blue-500/80"><Pencil className="mr-1.5 h-3.5 w-3.5" />Applied</Badge>;
         case 'on process':
-             return <Badge variant="secondary"><ChevronsRight className="mr-2 h-4 w-4" />On Process</Badge>;
+             return <Badge variant="secondary"><ChevronsRight className="mr-1.5 h-3.5 w-3.5" />On Process</Badge>;
         case 'eligible':
-            return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-2 h-4 w-4" />Eligible</Badge>;
+            return <Badge variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80"><CheckCircle className="mr-1.5 h-3.5 w-3.5" />Eligible</Badge>;
         case 'ineligible':
-            return <Badge variant="destructive"><XCircle className="mr-2 h-4 w-4" />Ineligible</Badge>;
+            return <Badge variant="destructive"><XCircle className="mr-1.5 h-3.5 w-3.5" />Ineligible</Badge>;
         case 'in-review':
-            return <Badge variant="secondary"><Clock className="mr-2 h-4 w-4" />In Review</Badge>;
+            return <Badge variant="secondary" className="bg-yellow-400 text-yellow-900 hover:bg-yellow-400/80"><Clock className="mr-1.5 h-3.5 w-3.5" />In Review</Badge>;
         default:
             return <Badge variant="outline">{status}</Badge>;
     }
@@ -204,6 +204,7 @@ export default function DashboardPage() {
                     const application = myApplications.find(app => app.roleId === role.id);
                     const hasApplied = !!application;
                     const onProcess = application?.status === 'On Process';
+                    const isInelegible = application?.status === 'Ineligible';
                     
                     // SRO specific eligibility checks
                     let isEligible = true;
@@ -220,7 +221,10 @@ export default function DashboardPage() {
                     let buttonVariant: "default" | "secondary" = "default";
                     let href = `/jobs/${role.id}`;
 
-                    if (onProcess) {
+                    if (isInelegible) {
+                        buttonText = "Re-apply";
+                        href = `/application/${role.id}`;
+                    } else if (onProcess) {
                         buttonText = "Continue Application";
                         href = `/application/${role.id}`;
                     } else if (hasApplied) {
@@ -236,13 +240,14 @@ export default function DashboardPage() {
                             <ul className="my-2 list-disc list-inside text-sm text-muted-foreground">
                                 {role.requirements.map((req, i) => <li key={i}>{req}</li>)}
                             </ul>
-                             {!isEligible ? (
+                             {!isEligible && !isInelegible && !onProcess && !hasApplied ? (
                                 <Button className="mt-2 w-full" variant="secondary" disabled>
                                     Not Eligible for this role
                                 </Button>
                             ) : (
                                 <Button asChild className="mt-2 w-full" variant={buttonVariant} disabled={buttonDisabled}>
-                                    <Link href={href}>
+                                    <Link href={href} className="flex items-center gap-2">
+                                        {isInelegible && <RefreshCw className="h-4 w-4" />}
                                         {buttonText}
                                     </Link>
                                 </Button>
