@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from "firebase/auth";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,24 +29,56 @@ const phoneSchema = z.object({
   }),
 });
 
+const otpSchema = z.object({
+    otp: z.string().min(6, "OTP must be 6 digits."),
+});
+
 interface LoginFormProps {
     userType: 'candidate' | 'admin';
+    onStepChange: (step: 'phone' | 'otp') => void;
 }
 
 const ADMIN_PHONE_NUMBER = "8977026519";
 
-export function LoginForm({ userType }: LoginFormProps) {
+// This is a global declaration to make it accessible for the reCAPTCHA verifier.
+declare global {
+    interface Window {
+        recaptchaVerifier?: RecaptchaVerifier;
+        confirmationResult?: ConfirmationResult;
+    }
+}
+
+export function LoginForm({ userType, onStepChange }: LoginFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [showOtpForm, setShowOtpForm] = useState(false);
 
-  const form = useForm<z.infer<typeof phoneSchema>>({
+  const phoneForm = useForm<z.infer<typeof phoneSchema>>({
     resolver: zodResolver(phoneSchema),
     defaultValues: {
       phone: "",
     },
   });
   
+  const otpForm = useForm<z.infer<typeof otpSchema>>({
+    resolver: zodResolver(otpSchema),
+    defaultValues: {
+      otp: "",
+    },
+  });
+
+  const setupRecaptcha = () => {
+    if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+            }
+        });
+    }
+  }
+
   const seedAdmin = async () => {
     try {
         const adminDocRef = doc(db, "nxthire-admins", ADMIN_PHONE_NUMBER);
@@ -61,62 +94,73 @@ export function LoginForm({ userType }: LoginFormProps) {
     }
   }
 
-  const onSubmit = async (values: z.infer<typeof phoneSchema>) => {
+  const onPhoneSubmit = async (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
-    
-    // Simulate logging in
-    localStorage.setItem("userPhone", values.phone);
+    setupRecaptcha();
 
-    if (userType === 'admin') {
-        // Ensure admin user exists in DB
-        await seedAdmin();
+    const appVerifier = window.recaptchaVerifier!;
+    const phoneNumber = `+91${values.phone}`;
 
-        if (values.phone === ADMIN_PHONE_NUMBER) {
-            toast({
-                title: "Admin Login Successful",
-                description: "You have been successfully logged in.",
-                variant: "default",
-                className: "bg-accent text-accent-foreground border-accent"
-            });
-            router.push("/admin/dashboard");
-        } else {
-             toast({
-                title: "Access Denied",
-                description: "You are not authorized to access the admin panel.",
-                variant: "destructive",
-            });
-            localStorage.removeItem("userPhone");
-        }
-        setIsLoading(false);
-        return;
-    }
-
-    // Candidate Login
     try {
-        const userDocRef = doc(db, "nxthire-users", values.phone);
-        const userDoc = await getDoc(userDocRef);
-        
-        toast({
-            title: "Login Successful",
-            description: "You have been successfully logged in.",
-            variant: "default",
-            className: "bg-accent text-accent-foreground border-accent"
-        });
+        const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+        window.confirmationResult = confirmationResult;
+        setShowOtpForm(true);
+        onStepChange('otp');
+        toast({ title: "OTP Sent", description: "Please check your phone for the verification code." });
+    } catch (error) {
+        console.error("Error sending OTP: ", error);
+        toast({ title: "Error", description: "Failed to send OTP. Please try again.", variant: "destructive" });
+    } finally {
+        setIsLoading(false);
+    }
+  }
+  
+  const onOtpSubmit = async (values: z.infer<typeof otpSchema>) => {
+    setIsLoading(true);
+    try {
+        const result = await window.confirmationResult?.confirm(values.otp);
+        if (result?.user) {
+            const userPhone = result.user.phoneNumber!.slice(3); // Remove +91
+            localStorage.setItem("userPhone", userPhone);
 
-        if (userDoc.exists()) {
-            router.push("/dashboard");
-        } else {
-            router.push("/application");
+            if (userType === 'admin') {
+                await seedAdmin();
+                if (userPhone === ADMIN_PHONE_NUMBER) {
+                    toast({
+                        title: "Admin Login Successful",
+                        description: "You have been successfully logged in.",
+                        className: "bg-accent text-accent-foreground border-accent"
+                    });
+                    router.push("/admin/dashboard");
+                } else {
+                    toast({
+                        title: "Access Denied",
+                        description: "You are not authorized to access the admin panel.",
+                        variant: "destructive",
+                    });
+                    localStorage.removeItem("userPhone");
+                }
+            } else {
+                 // Candidate Login
+                const userDocRef = doc(db, "nxthire-users", userPhone);
+                const userDoc = await getDoc(userDocRef);
+                
+                toast({
+                    title: "Login Successful",
+                    description: "You have been successfully logged in.",
+                    className: "bg-accent text-accent-foreground border-accent"
+                });
+
+                if (userDoc.exists()) {
+                    router.push("/dashboard");
+                } else {
+                    router.push("/application");
+                }
+            }
         }
     } catch (error) {
-        console.error("Error checking user existence: ", error);
-        toast({
-            title: "Error",
-            description: "Could not verify user status. Please try again.",
-            variant: "destructive",
-        });
-        // Default to application form on error
-        router.push("/application");
+         console.error("Error verifying OTP: ", error);
+         toast({ title: "Error", description: "Invalid OTP. Please try again.", variant: "destructive" });
     } finally {
         setIsLoading(false);
     }
@@ -124,32 +168,57 @@ export function LoginForm({ userType }: LoginFormProps) {
   
   return (
     <div>
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                        <div className="flex gap-2">
-                            <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
-                                +91
-                            </Button>
+        <div id="recaptcha-container"></div>
+        {!showOtpForm ? (
+            <Form {...phoneForm}>
+                <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6">
+                    <FormField
+                    control={phoneForm.control}
+                    name="phone"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                            <div className="flex gap-2">
+                                <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                                    +91
+                                </Button>
+                                <FormControl>
+                                    <Input placeholder="9876543210" {...field} />
+                                </FormControl>
+                            </div>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isLoading ? "Sending OTP..." : "Get OTP"}
+                    </Button>
+                </form>
+            </Form>
+        ) : (
+             <Form {...otpForm}>
+                <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6">
+                    <FormField
+                    control={otpForm.control}
+                    name="otp"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Enter OTP</FormLabel>
                             <FormControl>
-                                <Input placeholder="9876543210" {...field} />
+                                <Input placeholder="123456" {...field} />
                             </FormControl>
-                        </div>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isLoading ? "Logging in..." : "Login / Sign Up"}
-                </Button>
-            </form>
-        </Form>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isLoading ? "Verifying..." : "Login / Sign Up"}
+                    </Button>
+                </form>
+            </Form>
+        )}
     </div>
   );
 }
