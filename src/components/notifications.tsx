@@ -39,7 +39,7 @@ const getStepReminder = (step: number, role: string) => {
 
 export function Notifications() {
   const [reminders, setReminders] = useState<Application[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -48,7 +48,10 @@ export function Notifications() {
 
   const fetchReminders = useCallback(async () => {
     const userPhone = localStorage.getItem("userPhone");
-    if (!userPhone) return;
+    if (!userPhone) {
+        setIsLoading(false);
+        return;
+    };
 
     setIsLoading(true);
     try {
@@ -70,12 +73,18 @@ export function Notifications() {
     }
   }, []);
 
+  useEffect(() => {
+    if(isClient) {
+        fetchReminders();
+    }
+  }, [isClient, fetchReminders]);
+
   if (!isClient) {
     return null; // Or a skeleton loader
   }
   
   return (
-    <DropdownMenu onOpenChange={(open) => open && fetchReminders()}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative h-8 w-8 rounded-full">
             <Bell className="h-5 w-5" />
