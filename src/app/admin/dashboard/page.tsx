@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText, UserCheck, UserX, UserRoundClock } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText, UserCheck, UserX, History } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -194,7 +194,7 @@ export default function AdminDashboardPage() {
                     <CardHeader className="pb-2">
                         <CardDescription>On Process</CardDescription>
                          <CardTitle className="text-4xl flex items-center gap-4">
-                            <UserRoundClock className="h-10 w-10 text-yellow-500" />
+                            <History className="h-10 w-10 text-yellow-500" />
                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.onProcess}</span>
                         </CardTitle>
                     </CardHeader>
@@ -309,5 +309,6 @@ export default function AdminDashboardPage() {
       </AlertDialog>
     </div>
   );
+}
 
     
