@@ -38,6 +38,7 @@ const formSchema = z.object({
     required_error: "A date of birth is required.",
   }),
   gender: z.string().min(1, "Please select a gender"),
+  higherEducation: z.string().min(1, "Please select your qualification"),
 });
 
 
@@ -57,6 +58,7 @@ export function MultiStepForm() {
       address: "",
       phone: userPhone,
       gender: "",
+      higherEducation: "",
     },
   });
   
@@ -78,6 +80,7 @@ export function MultiStepForm() {
             phone: values.phone,
             dob: values.dob,
             gender: values.gender,
+            higherEducation: values.higherEducation,
         });
         toast({
             title: "Success!",
@@ -195,6 +198,30 @@ export function MultiStepForm() {
                             <SelectItem value="male">Male</SelectItem>
                             <SelectItem value="female">Female</SelectItem>
                             <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="higherEducation"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Higher Education Qualification</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select your qualification" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                <SelectItem value="mba">MBA</SelectItem>
+                                <SelectItem value="btech-bsc">B.Tech/BSc</SelectItem>
+                                <SelectItem value="mtech">M.Tech</SelectItem>
+                                <SelectItem value="ba-bcom">BA/B.Com</SelectItem>
+                                <SelectItem value="other">Other</SelectItem>
                             </SelectContent>
                         </Select>
                         <FormMessage />
