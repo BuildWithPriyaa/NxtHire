@@ -79,6 +79,10 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
     }
   }
 
+  useEffect(() => {
+    setupRecaptcha();
+  }, []);
+
   const seedAdmin = async () => {
     try {
         const adminDocRef = doc(db, "nxthire-admins", ADMIN_PHONE_NUMBER);
@@ -96,8 +100,6 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
 
   const onPhoneSubmit = async (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
-    setupRecaptcha();
-
     const appVerifier = window.recaptchaVerifier!;
     const phoneNumber = `+91${values.phone}`;
 
