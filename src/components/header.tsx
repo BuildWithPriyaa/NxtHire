@@ -2,6 +2,7 @@ import Link from "next/link";
 import { UserNav } from "./user-nav";
 import { Toaster } from "./ui/toaster";
 import { Logo } from "./logo";
+import { Notifications } from "./notifications";
 
 export function Header() {
   return (
@@ -11,7 +12,10 @@ export function Header() {
         <Link href="/dashboard" className="flex items-center gap-2">
           <Logo />
         </Link>
-        <UserNav />
+        <div className="flex items-center gap-2">
+          <Notifications />
+          <UserNav />
+        </div>
       </div>
     </header>
     <Toaster />

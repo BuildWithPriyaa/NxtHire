@@ -7,12 +7,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, RefreshCw, Lightbulb } from "lucide-react";
+import { Briefcase, FileText, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, doc, getDoc, Timestamp } from "firebase/firestore";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
 // Mock data for active roles
@@ -66,48 +65,6 @@ const getAge = (birthDate: Date) => {
     }
     return age;
 }
-
-const ApplicationReminder = ({ application }: { application: Application | undefined }) => {
-    if (!application || application.status.toLowerCase() !== 'on process') {
-        return null;
-    }
-
-    const step = application.applicationStep;
-    let title = "";
-    let description = "";
-    const href = `/application/${application.roleId}`;
-
-    switch (step) {
-        case 1:
-            title = "Next Step: SRO Webinar & Quiz";
-            description = "Thank you for submitting your details. Your next step is to watch our webinar to understand the role better, followed by a short quiz.";
-            break;
-        case 2:
-            title = "Next Step: Alignment & Consent";
-            description = "Great job on the quiz! Please review and complete the Alignment & Consent section to proceed.";
-            break;
-        case 3:
-            title = "Next Step: Video Assignment";
-            description = "You're almost there! Your next task is to prepare and upload your video assignment.";
-            break;
-        default:
-            return null;
-    }
-
-    return (
-        <Alert className="mb-6 bg-primary/5 border-primary/20">
-            <Lightbulb className="h-4 w-4" />
-            <AlertTitle className="font-semibold">{title}</AlertTitle>
-            <AlertDescription>
-                {description}
-                <Button asChild className="mt-3">
-                    <Link href={href}>Continue Application</Link>
-                </Button>
-            </AlertDescription>
-        </Alert>
-    );
-};
-
 
 export default function DashboardPage() {
   const [myApplications, setMyApplications] = useState<Application[]>([]);
@@ -180,9 +137,6 @@ export default function DashboardPage() {
     )
   }
 
-  const onProcessApplication = myApplications.find(app => app.status.toLowerCase() === 'on process');
-
-
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -200,7 +154,6 @@ export default function DashboardPage() {
                   <CardDescription>Track the status of your job applications.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ApplicationReminder application={onProcessApplication} />
                   <Table>
                     {isLoading && <TableCaption>Loading your applications...</TableCaption>}
                     {!isLoading && myApplications.length === 0 && <TableCaption>You haven't applied to any jobs yet.</TableCaption>}
