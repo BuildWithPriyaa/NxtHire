@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText, UserCheck, UserX, UserRoundClock } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -163,41 +163,41 @@ export default function AdminDashboardPage() {
             <h1 className="mb-6 text-3xl font-bold tracking-tight">Admin Dashboard</h1>
 
             <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="shadow-sm">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
-                        <Users className="h-4 w-4 text-muted-foreground" />
+                <Card className="shadow-sm border-l-4 border-primary">
+                    <CardHeader className="pb-2">
+                        <CardDescription>Total Applications</CardDescription>
+                         <CardTitle className="text-4xl flex items-center gap-4">
+                            <Users className="h-10 w-10 text-primary" />
+                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.total}</span>
+                        </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.total}</div>
-                    </CardContent>
                 </Card>
-                <Card className="shadow-sm">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Eligible</CardTitle>
-                        <CheckCircle className="h-4 w-4 text-accent" />
+                <Card className="shadow-sm border-l-4 border-accent">
+                    <CardHeader className="pb-2">
+                        <CardDescription>Eligible</CardDescription>
+                         <CardTitle className="text-4xl flex items-center gap-4">
+                            <UserCheck className="h-10 w-10 text-accent" />
+                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.eligible}</span>
+                        </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.eligible}</div>
-                    </CardContent>
                 </Card>
-                <Card className="shadow-sm">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Ineligible</CardTitle>
-                        <XCircle className="h-4 w-4 text-destructive" />
+                 <Card className="shadow-sm border-l-4 border-destructive">
+                    <CardHeader className="pb-2">
+                        <CardDescription>Ineligible</CardDescription>
+                         <CardTitle className="text-4xl flex items-center gap-4">
+                            <UserX className="h-10 w-10 text-destructive" />
+                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.ineligible}</span>
+                        </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.ineligible}</div>
-                    </CardContent>
                 </Card>
-                <Card className="shadow-sm">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">On Process</CardTitle>
-                        <Clock className="h-4 w-4 text-muted-foreground" />
+                <Card className="shadow-sm border-l-4 border-yellow-500">
+                    <CardHeader className="pb-2">
+                        <CardDescription>On Process</CardDescription>
+                         <CardTitle className="text-4xl flex items-center gap-4">
+                            <UserRoundClock className="h-10 w-10 text-yellow-500" />
+                           <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.onProcess}</span>
+                        </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.onProcess}</div>
-                    </CardContent>
                 </Card>
             </div>
 
@@ -309,4 +309,5 @@ export default function AdminDashboardPage() {
       </AlertDialog>
     </div>
   );
-}
+
+    
