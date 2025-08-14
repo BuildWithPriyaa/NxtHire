@@ -194,74 +194,84 @@ export default function AdminDashboardPage() {
             <h1 className="mb-6 text-3xl font-bold tracking-tight">Admin Dashboard</h1>
 
             <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="shadow-sm border-l-4 border-primary">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Applications</CardDescription>
-                         <CardTitle className="text-4xl flex items-center gap-4">
-                            <Users className="h-10 w-10 text-primary" />
-                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.total}</span>
-                        </CardTitle>
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <div>
+                            <CardDescription>Total Applications</CardDescription>
+                            <CardTitle className="text-3xl font-bold">
+                                {isLoading ? <Loader2 className="h-7 w-7 animate-spin"/> : stats.total}
+                            </CardTitle>
+                        </div>
+                        <Users className="h-8 w-8 text-muted-foreground" />
                     </CardHeader>
                 </Card>
-                <Card className="shadow-sm border-l-4 border-accent">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Eligible</CardDescription>
-                         <CardTitle className="text-4xl flex items-center gap-4">
-                            <UserCheck className="h-10 w-10 text-accent" />
-                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.eligible}</span>
-                        </CardTitle>
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                         <div>
+                            <CardDescription>Eligible</CardDescription>
+                            <CardTitle className="text-3xl font-bold">
+                                {isLoading ? <Loader2 className="h-7 w-7 animate-spin"/> : stats.eligible}
+                            </CardTitle>
+                        </div>
+                        <UserCheck className="h-8 w-8 text-accent" />
                     </CardHeader>
                 </Card>
-                 <Card className="shadow-sm border-l-4 border-destructive">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Ineligible</CardDescription>
-                         <CardTitle className="text-4xl flex items-center gap-4">
-                            <UserX className="h-10 w-10 text-destructive" />
-                            <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.ineligible}</span>
-                        </CardTitle>
+                 <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <div>
+                            <CardDescription>Ineligible</CardDescription>
+                            <CardTitle className="text-3xl font-bold">
+                                {isLoading ? <Loader2 className="h-7 w-7 animate-spin"/> : stats.ineligible}
+                            </CardTitle>
+                        </div>
+                        <UserX className="h-8 w-8 text-destructive" />
                     </CardHeader>
                 </Card>
-                <Card className="shadow-sm border-l-4 border-yellow-500">
-                    <CardHeader className="pb-2">
-                        <CardDescription>On Process</CardDescription>
-                         <CardTitle className="text-4xl flex items-center gap-4">
-                            <History className="h-10 w-10 text-yellow-500" />
-                           <span>{isLoading ? <Loader2 className="h-8 w-8 animate-spin"/> : stats.onProcess}</span>
-                        </CardTitle>
+                <Card className="shadow-sm">
+                   <CardHeader className="flex flex-row items-center justify-between pb-2">
+                        <div>
+                            <CardDescription>On Process</CardDescription>
+                            <CardTitle className="text-3xl font-bold">
+                               {isLoading ? <Loader2 className="h-7 w-7 animate-spin"/> : stats.onProcess}
+                            </CardTitle>
+                        </div>
+                        <History className="h-8 w-8 text-yellow-500" />
                     </CardHeader>
                 </Card>
             </div>
 
           <Card className="shadow-lg">
-            <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-2xl">
-                  <FileText className="h-6 w-6" />
-                  Candidate Applications
-                </CardTitle>
-                <CardDescription>View and manage all applications for active roles.</CardDescription>
-              </div>
-              <div className="mt-4 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center">
-                 <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search by name or number..."
-                        className="w-full rounded-lg bg-background pl-8 md:w-[200px] lg:w-[320px]"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                 </div>
-                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full md:w-[180px]">
-                        <SelectValue placeholder="Filter by status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {statusOptions.map(opt => (
-                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+            <CardHeader>
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-2xl">
+                    <FileText className="h-6 w-6" />
+                    Candidate Applications
+                  </CardTitle>
+                  <CardDescription>View and manage all applications for active roles.</CardDescription>
+                </div>
+                <div className="mt-4 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center">
+                   <div className="relative">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          type="search"
+                          placeholder="Search by name or number..."
+                          className="w-full rounded-lg bg-background pl-8 md:w-[200px] lg:w-[320px]"
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                      />
+                   </div>
+                   <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger className="w-full md:w-[180px]">
+                          <SelectValue placeholder="Filter by status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          {statusOptions.map(opt => (
+                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                          ))}
+                      </SelectContent>
+                  </Select>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
