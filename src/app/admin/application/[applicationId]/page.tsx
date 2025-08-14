@@ -87,7 +87,7 @@ const steps = [
   { id: 1, name: "Basic Details" },
   { id: 2, name: "SRO Webinar" },
   { id: 3, name: "Alignment & Consent" },
-  { id: 4, name: "Video Assignment" },
+  { id: 4, name: "Video Assignment", subSteps: { '4.1': "Reviewing Pitch", '4.2': "Awaiting Video Upload" } },
   { id: 5, name: "Schedule Round 1" },
 ];
 
@@ -101,11 +101,21 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
     const { application, user } = data;
     const applicationQuestions = Object.keys(application).filter(key => 
         ![
-            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent', 'rejectionReason', 'updatedAt'
+            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent', 'rejectionReason', 'updatedAt', 'applicationSubStep', 'quizScore'
         ].includes(key)
     );
     
-    const currentStep = steps[application.applicationStep] || null;
+    const currentStepIndex = application.applicationStep;
+    const currentStepInfo = steps[currentStepIndex];
+    let stepName = currentStepInfo?.name || "Unknown";
+
+    if (currentStepInfo && currentStepInfo.subSteps && application.applicationSubStep) {
+        const subStepKey = application.applicationSubStep.toString();
+        if (currentStepInfo.subSteps[subStepKey]) {
+            stepName = `${currentStepInfo.name} (${currentStepInfo.subSteps[subStepKey]})`;
+        }
+    }
+    
     const isInelegible = application.status?.toLowerCase() === 'ineligible';
 
     return (
@@ -177,12 +187,12 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
                                     <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Role:</span> <span>{application.role}</span></div>
                                     <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Applied on:</span> <span>{application.date}</span></div>
                                     <div className="flex justify-between items-center"><span className="font-semibold text-muted-foreground">Status:</span> <Badge variant={isInelegible ? 'destructive' : 'secondary'}>{application.status}</Badge></div>
-                                    {currentStep && !isInelegible && (
-                                        <div className="flex justify-between items-center">
+                                    {currentStepInfo && !isInelegible && (
+                                        <div className="flex flex-col items-start gap-1.5">
                                             <span className="font-semibold text-muted-foreground">Current Step:</span>
-                                            <Badge variant="outline" className="flex items-center gap-1.5">
-                                                <Footprints className="h-3.5 w-3.5" />
-                                                <span>{currentStep.name}</span>
+                                            <Badge variant="outline" className="flex items-center gap-1.5 text-left">
+                                                <Footprints className="h-3.5 w-3.5 mt-0.5" />
+                                                <span className="flex-1 whitespace-normal">{stepName}</span>
                                             </Badge>
                                         </div>
                                     )}

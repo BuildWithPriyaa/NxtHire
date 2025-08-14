@@ -7,7 +7,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle, Circle, Loader2, UploadCloud, XCircle, RefreshCw, AlertTriangle, Lightbulb } from "lucide-react";
+import { CheckCircle, Circle, Loader2, UploadCloud, XCircle, RefreshCw, AlertTriangle, Lightbulb, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -50,6 +50,8 @@ const steps = [
 
 const WEBINAR_VIDEO_ID = "zhZnH1UPk2s";
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
+const PITCH_DOC_URL = "https://docs.google.com/document/d/1EKUtuVDVoCevOaqbUbt04h7UOY_kTInYTQzo-af_bnw/edit?usp=sharing";
+const PITCH_READ_DELAY = 5000; // 5 seconds for demonstration
 
 const quizQuestions = [
     { id: 'q1', text: 'What is the primary goal of a Student Relationship Officer (SRO) at NxtWave?', options: ["To sell NxtWave's courses to new students.", "To provide technical support for the learning platform.", "To build strong relationships with colleges and ensure student success in the program.", "To manage the company's social media accounts."], answer: "To build strong relationships with colleges and ensure student success in the program." },
@@ -142,6 +144,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [weekendsAnswer, setWeekendsAnswer] = useState<string | null>(null);
   
   // State for Step 4
+  const [videoSubStep, setVideoSubStep] = useState(0); // 0 for pitch, 1 for upload
+  const [isPitchPeriodOver, setIsPitchPeriodOver] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -179,6 +183,10 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
         if (appData.applicationStep) {
           setCurrentStep(appData.applicationStep);
+          if (appData.applicationStep === 3 && appData.applicationSubStep) {
+             const subStep = parseFloat(appData.applicationSubStep);
+             if(subStep === 4.2) setVideoSubStep(1);
+          }
         }
         if (appData.videoUrl) {
           setVideoUrl(appData.videoUrl);
@@ -192,7 +200,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
          if (appData.weekends) {
           setWeekendsAnswer(appData.weekends);
         }
-        if (appData.quizScore) {
+        if (appData.quizScore !== undefined) {
             setQuizResult({ score: appData.quizScore, total: quizQuestions.length });
             setQuizAttempted(true);
             if(appData.applicationStep === 1){ // if they are on step 2 (index 1) but have a quiz score
@@ -248,6 +256,16 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       return () => clearTimeout(timer);
     }
   }, [currentStep, webinarSubStep]);
+  
+  useEffect(() => {
+    if (currentStep === 3 && videoSubStep === 0) {
+      setIsPitchPeriodOver(false);
+      const timer = setTimeout(() => {
+        setIsPitchPeriodOver(true);
+      }, PITCH_READ_DELAY);
+      return () => clearTimeout(timer);
+    }
+  }, [currentStep, videoSubStep]);
 
   const handleVideoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -293,7 +311,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL });
+            await saveApplicationProgress('On Process', 3, { videoUrl: downloadURL, applicationSubStep: '4.2' });
             setVideoUrl(downloadURL);
             setVideoFile(null);
             setIsUploading(false);
@@ -440,7 +458,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 consent: isConsentChecked 
             };
             if (fieldWorkAnswer === 'yes' && weekendsAnswer === 'yes' && isConsentChecked) {
-                await saveApplicationProgress('On Process', 3, dataToSave);
+                await saveApplicationProgress('On Process', 3, { ...dataToSave, applicationSubStep: '4.1' });
                 goToNextStep();
             } else {
                 const reason = "Candidate did not consent to all terms.";
@@ -490,7 +508,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
       }
       
       if(currentStep === 3) { // Step 4: Video
-        return !videoUrl;
+        if(videoSubStep === 0) return !isPitchPeriodOver;
+        if(videoSubStep === 1) return !videoUrl;
       }
       
       return false;
@@ -583,7 +602,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
       <AnimatePresence mode="wait">
         <motion.div
-          key={`${currentStep}-${webinarSubStep}`}
+          key={`${currentStep}-${webinarSubStep}-${videoSubStep}`}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
@@ -597,7 +616,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                  {displayedStep?.id === 2 && webinarSubStep === 0 && <CardDescription>Watch this webinar to understand the roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
                  {displayedStep?.id === 2 && webinarSubStep === 1 && <CardDescription>Please answer the following questions based on the webinar.</CardDescription>}
                  {displayedStep?.id === 3 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
-                 {displayedStep?.id === 4 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). After uploading, click 'Save & Continue'.</CardDescription>}
+                 {displayedStep?.id === 4 && videoSubStep === 0 && <CardDescription>Please review the narrative pitch below before proceeding to record your video.</CardDescription>}
+                 {displayedStep?.id === 4 && videoSubStep === 1 && <CardDescription>Upload a 2-3 minute self-introduction video based on the pitch (mp4 format, max 50MB). After uploading, click 'Save & Continue'.</CardDescription>}
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
               </CardHeader>
               <CardContent className="min-h-[400px]">
@@ -743,40 +763,70 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     </div>
                 )}
                 {displayedStep?.id === 4 && (
-                     <div className="flex flex-col items-center gap-6">
-                         {!videoUrl && (
-                            <>
-                                <div className="relative w-full max-w-lg">
-                                    <Input
-                                        id="video-upload"
-                                        type="file"
-                                        accept="video/mp4"
-                                        onChange={handleVideoFileChange}
-                                        className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                                        disabled={isUploading}
-                                    />
-                                </div>
-                                {videoFile && (
-                                    <p className="text-sm text-muted-foreground">
-                                        Selected file: {videoFile.name}
-                                    </p>
-                                )}
-                                <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
-                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
-                                    Upload & Save
-                                </Button>
-                                {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
-                            </>
-                         )}
+                    <>
+                    {videoSubStep === 0 && (
+                        <div className="space-y-6">
+                            <Alert>
+                                <BookOpen className="h-4 w-4" />
+                                <AlertTitle>Your Video Assignment Pitch</AlertTitle>
+                                <AlertDescription className="space-y-2">
+                                    <p>Your task is to create a compelling 2-3 minute video presenting the narrative below. Focus on delivering the message with confidence and clarity.</p>
+                                    <p className="font-semibold">Brief:</p>
+                                    <blockquote className="border-l-2 pl-4 italic">
+                                        "Imagine you are an SRO pitching NxtWave's programs to a college's final year students. Your goal is to inspire them, explain the value of the program, and clearly outline the next steps for them to get involved."
+                                    </blockquote>
+                                </AlertDescription>
+                            </Alert>
+                             <div className="flex justify-center">
+                                <a href={PITCH_DOC_URL} target="_blank" rel="noopener noreferrer">
+                                     <Button variant="outline" type="button">
+                                        <BookOpen className="mr-2 h-4 w-4" />
+                                        View Full Pitch Document
+                                     </Button>
+                                </a>
+                            </div>
+                             <p className="text-center text-sm text-muted-foreground">
+                                The 'Proceed to Upload' button will be enabled shortly. Use this time to prepare your pitch.
+                             </p>
+                        </div>
+                    )}
+                    {videoSubStep === 1 && (
+                        <div className="flex flex-col items-center gap-6">
+                            {!videoUrl && (
+                                <>
+                                    <div className="relative w-full max-w-lg">
+                                        <Input
+                                            id="video-upload"
+                                            type="file"
+                                            accept="video/mp4"
+                                            onChange={handleVideoFileChange}
+                                            className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                                            disabled={isUploading}
+                                        />
+                                    </div>
+                                    {videoFile && (
+                                        <p className="text-sm text-muted-foreground">
+                                            Selected file: {videoFile.name}
+                                        </p>
+                                    )}
+                                    <Button type="button" onClick={handleVideoUpload} disabled={!videoFile || isUploading}>
+                                        {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+                                        Upload & Save
+                                    </Button>
+                                    {isUploading && <Progress value={uploadProgress} className="w-[60%]" />}
+                                </>
+                            )}
 
-                         {videoUrl && (
-                             <div className="flex flex-col items-center gap-4">
-                                 <CheckCircle className="h-16 w-16 text-accent" />
-                                 <p className="text-center font-semibold">Video Uploaded Successfully!</p>
-                                 <p className="text-sm text-muted-foreground">You may now proceed to the next step.</p>
-                             </div>
-                         )}
-                     </div>
+                            {videoUrl && (
+                                <div className="flex flex-col items-center gap-4">
+                                    <CheckCircle className="h-16 w-16 text-accent" />
+                                    <p className="text-center font-semibold">Video Uploaded Successfully!</p>
+                                    <p className="text-sm text-muted-foreground">You may now proceed to the next step.</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    </>
                 )}
                 {displayedStep?.id === 5 && (
                     <div>
@@ -798,13 +848,21 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     </div>
                 )}
               </CardContent>
-              { displayedStep && displayedStep.id < 4 && !isApplicationIneligible && (
+              { displayedStep && displayedStep.id < 5 && !isApplicationIneligible && (
                 <CardFooter className="flex justify-end gap-4">
                     {currentStep === 1 && webinarSubStep === 1 && !quizAttempted &&
                         <Button type="button" variant="secondary" onClick={() => setWebinarSubStep(0)}>
                             Back to Webinar
                         </Button>
                     }
+                     {currentStep === 1 && webinarSubStep === 0 &&
+                        <Button type="button" onClick={() => setWebinarSubStep(1)} disabled={isContinueDisabled()}>
+                            Take Quiz
+                            <span className="ml-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </span>
+                        </Button>
+                     }
                     {currentStep === 1 && webinarSubStep === 1 && quizAttempted && quizResult && quizResult.score >= 6 &&
                          <Button type="button" onClick={processStep} disabled={isContinueDisabled()}>
                             {getContinueButtonText()}
@@ -818,15 +876,15 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                              Submit Quiz
                          </Button>
                     }
-                     {currentStep === 1 && webinarSubStep === 0 &&
-                        <Button type="button" onClick={() => setWebinarSubStep(1)} disabled={isContinueDisabled()}>
-                            Take Quiz
+                    {currentStep === 3 && videoSubStep === 0 &&
+                        <Button type="button" onClick={() => setVideoSubStep(1)} disabled={isContinueDisabled()}>
+                           Proceed to Upload
                             <span className="ml-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                             </span>
                         </Button>
-                     }
-                    {currentStep !== 1 && (
+                    }
+                    {currentStep !== 1 && (currentStep !== 3 || videoSubStep === 1) && (
                         <Button type="button" onClick={processStep} disabled={isContinueDisabled()}>
                             {getContinueButtonText()}
                              <span className="ml-2">
@@ -843,5 +901,3 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
-
-    
