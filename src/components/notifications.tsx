@@ -24,16 +24,28 @@ type Application = {
     applicationStep: number;
 };
 
-const getStepReminder = (step: number, role: string) => {
+const getStepReminder = (step: number) => {
     switch (step) {
         case 1:
-            return `Continue to SRO Webinar for ${role}`;
+            return {
+                title: "Next Step: SRO Webinar",
+                description: "Your application is in progress! Watch the webinar to continue."
+            };
         case 2:
-            return `Continue to Alignment & Consent for ${role}`;
+            return {
+                title: "Next Step: Alignment & Consent",
+                description: "Great job on the quiz! Please review and complete the consent section."
+            };
         case 3:
-            return `Continue to Video Assignment for ${role}`;
+            return {
+                title: "Next Step: Video Assignment",
+                description: "You're almost there! Your next task is the video assignment."
+            };
         default:
-            return `Continue your application for ${role}`;
+             return {
+                title: "Continue Application",
+                description: "Please continue working on your application."
+            };
     }
 }
 
@@ -102,14 +114,21 @@ export function Notifications() {
                 <Loader2 className="h-5 w-5 animate-spin" />
             </div>
         ) : reminders.length > 0 ? (
-          reminders.map((reminder) => (
-            <DropdownMenuItem key={reminder.id} asChild>
-                <Link href={`/application/${reminder.roleId}`} className="cursor-pointer">
-                   <MessageSquareText className="mr-2 h-4 w-4" />
-                   <span>{getStepReminder(reminder.applicationStep, reminder.role)}</span>
-                </Link>
-            </DropdownMenuItem>
-          ))
+          reminders.map((reminder) => {
+            const { title, description } = getStepReminder(reminder.applicationStep);
+            return (
+                 <DropdownMenuItem key={reminder.id} asChild>
+                    <Link href={`/application/${reminder.roleId}`} className="cursor-pointer flex items-start gap-3">
+                       <MessageSquareText className="h-4 w-4 mt-1 flex-shrink-0" />
+                       <div className="flex flex-col">
+                           <span className="font-semibold">{title}</span>
+                           <p className="text-xs text-muted-foreground">{description}</p>
+                           <p className="text-xs font-bold mt-1">{reminder.role}</p>
+                       </div>
+                    </Link>
+                </DropdownMenuItem>
+            )
+          })
         ) : (
           <p className="p-4 text-sm text-center text-muted-foreground">
             No new notifications
