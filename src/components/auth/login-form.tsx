@@ -69,19 +69,26 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
   });
 
   const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, allow signInWithPhoneNumber.
-            }
-        });
+    // Cleanup existing verifier
+    if (window.recaptchaVerifier) {
+      window.recaptchaVerifier.clear();
+    }
+    const recaptchaContainer = document.getElementById('recaptcha-container');
+    if (recaptchaContainer) {
+       window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainer, {
+          'size': 'invisible',
+          'callback': (response: any) => {
+              // reCAPTCHA solved, allow signInWithPhoneNumber.
+          }
+      });
     }
   }
 
   useEffect(() => {
-    setupRecaptcha();
-  }, []);
+    if (!showOtpForm) {
+      setupRecaptcha();
+    }
+  }, [showOtpForm]);
 
   const seedAdmin = async () => {
     try {
@@ -100,7 +107,13 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
 
   const onPhoneSubmit = async (values: z.infer<typeof phoneSchema>) => {
     setIsLoading(true);
-    const appVerifier = window.recaptchaVerifier!;
+    const appVerifier = window.recaptchaVerifier;
+    if (!appVerifier) {
+        toast({ title: "Error", description: "reCAPTCHA not initialized. Please try again.", variant: "destructive" });
+        setIsLoading(false);
+        return;
+    }
+
     const phoneNumber = `+91${values.phone}`;
 
     try {
@@ -112,6 +125,8 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
     } catch (error) {
         console.error("Error sending OTP: ", error);
         toast({ title: "Error", description: "Failed to send OTP. Please try again.", variant: "destructive" });
+        // Reset reCAPTCHA on failure
+        setupRecaptcha();
     } finally {
         setIsLoading(false);
     }
@@ -170,34 +185,36 @@ export function LoginForm({ userType, onStepChange }: LoginFormProps) {
   
   return (
     <div>
-        <div id="recaptcha-container"></div>
         {!showOtpForm ? (
-            <Form {...phoneForm} key="phone-form">
-                <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6">
-                    <FormField
-                    control={phoneForm.control}
-                    name="phone"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Phone Number</FormLabel>
-                            <div className="flex gap-2">
-                                <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
-                                    +91
-                                </Button>
-                                <FormControl>
-                                    <Input placeholder="9876543210" {...field} autoComplete="tel"/>
-                                </FormControl>
-                            </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isLoading ? "Sending OTP..." : "Get OTP"}
-                    </Button>
-                </form>
-            </Form>
+            <>
+                <div id="recaptcha-container"></div>
+                <Form {...phoneForm} key="phone-form">
+                    <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6">
+                        <FormField
+                        control={phoneForm.control}
+                        name="phone"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Phone Number</FormLabel>
+                                <div className="flex gap-2">
+                                    <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                                        +91
+                                    </Button>
+                                    <FormControl>
+                                        <Input placeholder="9876543210" {...field} autoComplete="tel"/>
+                                    </FormControl>
+                                </div>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                        <Button type="submit" className="w-full" disabled={isLoading}>
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isLoading ? "Sending OTP..." : "Get OTP"}
+                        </Button>
+                    </form>
+                </Form>
+            </>
         ) : (
              <Form {...otpForm} key="otp-form">
                 <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6">
