@@ -101,7 +101,7 @@ export default async function AdminApplicationDetailsPage({ params }: { params: 
     const { application, user } = data;
     const applicationQuestions = Object.keys(application).filter(key => 
         ![
-            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent', 'rejectionReason'
+            'userId', 'roleId', 'role', 'date', 'status', 'applicationStep', 'videoUrl', 'fieldWork', 'weekends', 'consent', 'rejectionReason', 'updatedAt'
         ].includes(key)
     );
     

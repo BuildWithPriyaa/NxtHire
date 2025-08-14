@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText, UserCheck, UserX, History } from "lucide-react";
+import { MoreHorizontal, Users, CheckCircle, XCircle, Clock, Pencil, ChevronsRight, Loader2, FileText, UserCheck, UserX, History, Search } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +25,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { collection, getDocs, doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -60,6 +68,8 @@ const getStatusBadge = (status: string) => {
     }
 }
 
+const statusOptions = ["All", "Applied", "On Process", "In-Review", "Eligible", "Ineligible"];
+
 export default function AdminDashboardPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -67,6 +77,8 @@ export default function AdminDashboardPage() {
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
 
   const fetchApplications = useCallback(async () => {
     setIsLoading(true);
@@ -100,7 +112,7 @@ export default function AdminDashboardPage() {
                 };
             })
         );
-        setApplications(enrichedApplications);
+        setApplications(enrichedApplications.sort((a,b) => b.applicationStep - a.applicationStep));
     } catch (error) {
         console.error("Error fetching applications:", error);
     } finally {
@@ -120,6 +132,25 @@ export default function AdminDashboardPage() {
         onProcess: applications.filter(app => ['on process', 'applied', 'in-review'].includes(app.status.toLowerCase())).length,
     }
   }, [applications]);
+
+  const filteredApplications = useMemo(() => {
+    return applications
+      .filter(app => {
+        // Status filter
+        if (statusFilter !== 'All' && app.status.toLowerCase() !== statusFilter.toLowerCase()) {
+          return false;
+        }
+        // Search term filter
+        if (searchTerm) {
+          const lowerCaseSearchTerm = searchTerm.toLowerCase();
+          return (
+            app.name.toLowerCase().includes(lowerCaseSearchTerm) ||
+            app.userId.includes(lowerCaseSearchTerm)
+          );
+        }
+        return true;
+      });
+  }, [applications, searchTerm, statusFilter]);
 
   const updateApplicationStatus = async (appId: string, newStatus: string, reason?: string) => {
     try {
@@ -202,20 +233,45 @@ export default function AdminDashboardPage() {
             </div>
 
           <Card className="shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-2xl">
-                <FileText className="h-6 w-6" />
-                Candidate Applications
-              </CardTitle>
-              <CardDescription>View and manage all applications for active roles.</CardDescription>
+            <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-2xl">
+                  <FileText className="h-6 w-6" />
+                  Candidate Applications
+                </CardTitle>
+                <CardDescription>View and manage all applications for active roles.</CardDescription>
+              </div>
+              <div className="mt-4 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center">
+                 <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="Search by name or number..."
+                        className="w-full rounded-lg bg-background pl-8 md:w-[200px] lg:w-[320px]"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                 </div>
+                 <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="w-full md:w-[180px]">
+                        <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {statusOptions.map(opt => (
+                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+              </div>
             </CardHeader>
             <CardContent>
               <Table>
                  {isLoading && <TableCaption>Loading applications...</TableCaption>}
-                 {!isLoading && applications.length === 0 && <TableCaption>No applications found.</TableCaption>}
+                 {!isLoading && filteredApplications.length === 0 && <TableCaption>No applications found.</TableCaption>}
                 <TableHeader>
                   <TableRow>
                     <TableHead>Candidate</TableHead>
+                    <TableHead>Contact Number</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead>Date Applied</TableHead>
                     <TableHead>Status</TableHead>
@@ -227,18 +283,19 @@ export default function AdminDashboardPage() {
                 <TableBody>
                   {isLoading ? (
                     <TableRow>
-                        <TableCell colSpan={5} className="text-center">
+                        <TableCell colSpan={6} className="text-center">
                             <div className="flex justify-center items-center p-8">
                                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                             </div>
                         </TableCell>
                     </TableRow>
                   ) : (
-                    applications.map((app) => {
+                    filteredApplications.map((app) => {
                       const isReadyForReview = app.applicationStep >= 4;
                       return (
                         <TableRow key={app.id}>
                         <TableCell className="font-medium">{app.name}</TableCell>
+                        <TableCell>{app.userId}</TableCell>
                         <TableCell>{app.role}</TableCell>
                         <TableCell>{app.date}</TableCell>
                         <TableCell>{getStatusBadge(app.status)}</TableCell>
@@ -261,14 +318,14 @@ export default function AdminDashboardPage() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem 
                                   onClick={() => updateApplicationStatus(app.id, 'Eligible')}
-                                  disabled={!isReadyForReview}
+                                  disabled={!isReadyForReview || app.status.toLowerCase() === 'eligible'}
                                 >
                                     <CheckCircle className="mr-2 h-4 w-4" />
                                     Mark as Eligible
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
                                   onClick={() => handleOpenIneligibleDialog(app.id)}
-                                  disabled={!isReadyForReview}
+                                  disabled={!isReadyForReview || app.status.toLowerCase() === 'ineligible'}
                                 >
                                     <XCircle className="mr-2 h-4 w-4" />
                                     Mark as Ineligible
@@ -310,5 +367,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-
-    
