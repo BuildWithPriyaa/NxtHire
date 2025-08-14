@@ -28,7 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { collection, getDocs, doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useToast } from "@/hooks/use-toast";
 
@@ -112,6 +112,15 @@ export default function AdminDashboardPage() {
     fetchApplications();
   }, [fetchApplications]);
 
+  const stats = useMemo(() => {
+    return {
+        total: applications.length,
+        eligible: applications.filter(app => app.status.toLowerCase() === 'eligible').length,
+        ineligible: applications.filter(app => app.status.toLowerCase() === 'ineligible').length,
+        onProcess: applications.filter(app => ['on process', 'applied', 'in-review'].includes(app.status.toLowerCase())).length,
+    }
+  }, [applications]);
+
   const updateApplicationStatus = async (appId: string, newStatus: string, reason?: string) => {
     try {
         const appDocRef = doc(db, "nxthire-applications", appId);
@@ -151,10 +160,51 @@ export default function AdminDashboardPage() {
       <Header />
       <main className="flex-1 bg-background">
         <div className="container mx-auto p-4 md:p-8">
+            <h1 className="mb-6 text-3xl font-bold tracking-tight">Admin Dashboard</h1>
+
+            <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.total}</div>
+                    </CardContent>
+                </Card>
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Eligible</CardTitle>
+                        <CheckCircle className="h-4 w-4 text-accent" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.eligible}</div>
+                    </CardContent>
+                </Card>
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Ineligible</CardTitle>
+                        <XCircle className="h-4 w-4 text-destructive" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.ineligible}</div>
+                    </CardContent>
+                </Card>
+                <Card className="shadow-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">On Process</CardTitle>
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin"/> : stats.onProcess}</div>
+                    </CardContent>
+                </Card>
+            </div>
+
           <Card className="shadow-lg">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-2xl">
-                <Users className="h-6 w-6" />
+                <FileText className="h-6 w-6" />
                 Candidate Applications
               </CardTitle>
               <CardDescription>View and manage all applications for active roles.</CardDescription>
