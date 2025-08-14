@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
 import { CalendarIcon, Loader2 } from "lucide-react";
-import { setDoc, doc } from "firebase/firestore";
+import { setDoc, doc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,8 @@ const formSchema = z.object({
   email: z.string().email("Invalid email address"),
   address: z.string().min(5, "Address is required"),
   phone: z.string(),
-  dob: z.date({
-    required_error: "A date of birth is required.",
+  dob: z.string().refine((val) => !isNaN(Date.parse(val)), {
+    message: "A valid date of birth is required.",
   }),
   gender: z.string().min(1, "Please select a gender"),
   higherEducation: z.string().min(1, "Please select your qualification"),
@@ -57,6 +57,7 @@ export function MultiStepForm() {
       email: "",
       address: "",
       phone: userPhone,
+      dob: "",
       gender: "",
       higherEducation: "",
     },
@@ -78,7 +79,7 @@ export function MultiStepForm() {
             email: values.email,
             address: values.address,
             phone: values.phone,
-            dob: values.dob,
+            dob: Timestamp.fromDate(new Date(values.dob)),
             gender: values.gender,
             higherEducation: values.higherEducation,
         });
@@ -137,7 +138,12 @@ export function MultiStepForm() {
                 <FormField control={form.control} name="phone" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Mobile Number</FormLabel>
-                        <FormControl><Input {...field} disabled /></FormControl>
+                         <div className="flex items-center gap-2">
+                            <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                                +91
+                            </Button>
+                            <FormControl><Input {...field} disabled /></FormControl>
+                        </div>
                         <FormMessage />
                     </FormItem>
                 )} />
@@ -145,40 +151,12 @@ export function MultiStepForm() {
                     control={form.control}
                     name="dob"
                     render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                        <FormLabel>Date of birth</FormLabel>
-                        <Popover>
-                            <PopoverTrigger asChild>
+                        <FormItem>
+                            <FormLabel>Date of birth</FormLabel>
                             <FormControl>
-                                <Button
-                                variant={"outline"}
-                                className={cn(
-                                    "pl-3 text-left font-normal",
-                                    !field.value && "text-muted-foreground"
-                                )}
-                                >
-                                {field.value ? (
-                                    format(field.value, "PPP")
-                                ) : (
-                                    <span>Pick a date</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
+                                <Input type="date" {...field} className="w-full" max={new Date().toISOString().split("T")[0]} />
                             </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                disabled={(date) =>
-                                date > new Date() || date < new Date("1900-01-01")
-                                }
-                                initialFocus
-                            />
-                            </PopoverContent>
-                        </Popover>
-                        <FormMessage />
+                            <FormMessage />
                         </FormItem>
                     )}
                     />

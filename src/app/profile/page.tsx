@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format } from "date-fns";
+import { format, formatISO } from "date-fns";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, updateDoc, Timestamp } from "firebase/firestore";
 
@@ -27,8 +27,8 @@ const profileSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   email: z.string().email("Invalid email address"),
   address: z.string().min(5, "Address is required"),
-  dob: z.date({
-    required_error: "A date of birth is required.",
+  dob: z.string().refine((val) => !isNaN(Date.parse(val)), {
+    message: "A valid date of birth is required.",
   }),
   gender: z.string().min(1, "Please select a gender"),
 });
@@ -65,12 +65,12 @@ export default function ProfilePage() {
       const userDoc = await getDoc(userDocRef);
       if (userDoc.exists()) {
         const userData = userDoc.data();
+        const dobDate = userData.dob instanceof Timestamp ? userData.dob.toDate() : new Date(userData.dob);
         form.reset({
           fullName: userData.fullName,
           email: userData.email,
           address: userData.address,
-          // Firestore timestamp needs to be converted to a Date object
-          dob: userData.dob instanceof Timestamp ? userData.dob.toDate() : new Date(userData.dob),
+          dob: format(dobDate, 'yyyy-MM-dd'),
           gender: userData.gender,
         });
       } else {
@@ -103,7 +103,10 @@ export default function ProfilePage() {
     setIsSaving(true);
     try {
       const userDocRef = doc(db, "nxthire-users", userPhone);
-      await updateDoc(userDocRef, data);
+      await updateDoc(userDocRef, {
+          ...data,
+          dob: Timestamp.fromDate(new Date(data.dob))
+      });
       toast({
         title: "Success!",
         description: "Your profile has been updated.",
@@ -192,7 +195,12 @@ export default function ProfilePage() {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="phone">Mobile Number</Label>
-                            <Input id="phone" value={userPhone || ""} disabled />
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" type="button" className="pointer-events-none text-muted-foreground" tabIndex={-1}>
+                                    +91
+                                </Button>
+                                <Input id="phone" value={userPhone || ""} disabled />
+                            </div>
                         </div>
                          <div className="space-y-2">
                            <Label>Date of Birth</Label>
@@ -200,27 +208,13 @@ export default function ProfilePage() {
                                 name="dob"
                                 control={form.control}
                                 render={({ field }) => (
-                                   <Popover>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                                variant={"outline"}
-                                                className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}
-                                                disabled={!isEditing || isSaving}
-                                            >
-                                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                                {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0">
-                                            <Calendar
-                                                mode="single"
-                                                selected={field.value}
-                                                onSelect={field.onChange}
-                                                disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                                                initialFocus
-                                            />
-                                        </PopoverContent>
-                                    </Popover>
+                                     <Input 
+                                        type="date" 
+                                        {...field} 
+                                        disabled={!isEditing || isSaving} 
+                                        className="w-full"
+                                        max={new Date().toISOString().split("T")[0]}
+                                    />
                                 )}
                             />
                              {form.formState.errors.dob && <p className="text-sm font-medium text-destructive">{form.formState.errors.dob.message}</p>}
