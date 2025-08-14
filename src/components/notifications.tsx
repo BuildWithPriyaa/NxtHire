@@ -91,6 +91,10 @@ export function Notifications() {
     }
   }, [isClient, fetchReminders]);
 
+  const handleReminderClick = (reminderId: string) => {
+    setReminders(prev => prev.filter(r => r.id !== reminderId));
+  }
+
   if (!isClient) {
     return null; // Or a skeleton loader
   }
@@ -117,7 +121,7 @@ export function Notifications() {
           reminders.map((reminder) => {
             const { title, description } = getStepReminder(reminder.applicationStep);
             return (
-                 <DropdownMenuItem key={reminder.id} asChild>
+                 <DropdownMenuItem key={reminder.id} asChild onClick={() => handleReminderClick(reminder.id)}>
                     <Link href={`/application/${reminder.roleId}`} className="cursor-pointer flex items-start gap-3">
                        <MessageSquareText className="h-4 w-4 mt-1 flex-shrink-0" />
                        <div className="flex flex-col">
