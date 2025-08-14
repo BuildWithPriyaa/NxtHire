@@ -7,7 +7,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle, Circle, Loader2, UploadCloud, XCircle, RefreshCw } from "lucide-react";
+import { CheckCircle, Circle, Loader2, UploadCloud, XCircle, RefreshCw, AlertTriangle, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -51,7 +51,19 @@ const steps = [
 const WEBINAR_VIDEO_ID = "zhZnH1UPk2s";
 const VIDEO_ENABLE_DELAY = 10000; // 10 seconds for demonstration
 
-// Mock Data for the job - in a real app, this would be fetched
+const quizQuestions = [
+    { id: 'q1', text: 'What is the primary goal of a Student Relationship Officer (SRO) at NxtWave?', options: ["To sell NxtWave's courses to new students.", "To provide technical support for the learning platform.", "To build strong relationships with colleges and ensure student success in the program.", "To manage the company's social media accounts."], answer: "To build strong relationships with colleges and ensure student success in the program." },
+    { id: 'q2', text: 'According to the webinar, what is the first step an SRO must take after being assigned to a college?', options: ["Immediately start conducting student orientation sessions.", "Build a strong rapport with the college's Training and Placement Officer (TPO).", "Distribute marketing materials to all students.", "Set up a help desk in the college canteen."], answer: "Build a strong rapport with the college's Training and Placement Officer (TPO)." },
+    { id: 'q3', text: "The webinar emphasizes that an SRO's main responsibility regarding student learning is to:", options: ["Teach the coding classes themselves.", "Ensure students are consistently using the platform and completing their modules.", "Grade student assignments and projects.", "Develop new curriculum content for the courses."], answer: "Ensure students are consistently using the platform and completing their modules." },
+    { id: 'q4', text: 'What is the "Nxtwave Student Ambassador Program" mentioned in the transcript?', options: ["A scholarship for the top-performing students.", "A program to identify and empower motivated students to lead and support their peers.", "A competition to create the best marketing campaign for NxtWave.", "A direct internship program at N-Core."], answer: "A program to identify and empower motivated students to lead and support their peers." },
+    { id: 'q5', text: 'How should an SRO handle a student who is consistently not engaging with the learning platform?', options: ["Ignore the student as it's their own responsibility.", "Report the student to the college principal immediately.", "Proactively reach out to the student to understand their challenges and motivate them.", "Remove the student from the program."], answer: "Proactively reach out to the student to understand their challenges and motivate them." },
+    { id: 'q6', text: 'What is the key purpose of conducting orientation sessions for new students?', options: ["To collect tuition fees.", "To explain the NxtWave platform, the support system, and set clear expectations.", "To conduct a technical pre-assessment test.", "To sign them up for advanced, paid courses."], answer: "To explain the NxtWave platform, the support system, and set clear expectations." },
+    { id: 'q7', text: 'The webinar states that building a relationship with the TPO is crucial because:', options: ["The TPO signs the SRO's monthly paycheck.", "The TPO is the main point of contact for all college-related activities and approvals.", "The TPO provides the SRO with a list of students to call for sales.", "The TPO is responsible for the SRO's performance review."], answer: "The TPO is the main point of contact for all college-related activities and approvals." },
+    { id: 'q8', text: "What metric is mentioned as a key indicator of an SRO's performance?", options: ["The number of new colleges signed up.", "The overall student engagement and placement rate from their assigned college.", "The amount of positive social media mentions.", "The number of hours spent inside the college campus."], answer: "The overall student engagement and placement rate from their assigned college." },
+    { id: 'q9', text: 'What kind of support does the Central Team provide to the SROs?', options: ["They handle all direct communication with students.", "They provide marketing materials, resolve platform issues, and offer guidance.", "They visit the colleges on behalf of the SRO.", "They are responsible for finding new colleges for the SRO to manage."], answer: "They provide marketing materials, resolve platform issues, and offer guidance." },
+    { id: 'q10', text: 'The overall message of the webinar suggests that the SRO role is primarily about:', options: ["Sales and marketing.", "Administration and data entry.", "Relationship management, mentorship, and operational execution.", "Event management and logistics."], answer: "Relationship management, mentorship, and operational execution." },
+];
+
 const jobDetails = {
     id: "sro-1",
     title: "Student Relationship Officer (SRO)",
@@ -116,10 +128,20 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
   const [applicationData, setApplicationData] = useState<Record<string, any> | null>(null);
-  const [isStep2ContinueEnabled, setIsStep2ContinueEnabled] = useState(false);
+  
+  // State for Step 2
+  const [webinarSubStep, setWebinarSubStep] = useState(0); // 0 for video, 1 for quiz
+  const [isWatchPeriodOver, setIsWatchPeriodOver] = useState(false);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizResult, setQuizResult] = useState<{score: number; total: number} | null>(null);
+  const [quizAttempted, setQuizAttempted] = useState(false);
+
+  // State for Step 3
   const [isConsentChecked, setIsConsentChecked] = useState(false);
   const [fieldWorkAnswer, setFieldWorkAnswer] = useState<string | null>(null);
   const [weekendsAnswer, setWeekendsAnswer] = useState<string | null>(null);
+  
+  // State for Step 4
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -170,6 +192,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
          if (appData.weekends) {
           setWeekendsAnswer(appData.weekends);
         }
+        if (appData.quizScore) {
+            setQuizResult({ score: appData.quizScore, total: quizQuestions.length });
+            setQuizAttempted(true);
+            if(appData.applicationStep === 1){ // if they are on step 2 (index 1) but have a quiz score
+                 setWebinarSubStep(1); // move them to the quiz
+            }
+        }
+
 
         // Pre-fill form with saved data
         job.questions.forEach(q => {
@@ -210,14 +240,14 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   }, [applicationId, currentStep]);
     
   useEffect(() => {
-    if (currentStep === 1) {
-      setIsStep2ContinueEnabled(false);
+    if (currentStep === 1 && webinarSubStep === 0) {
+      setIsWatchPeriodOver(false);
       const timer = setTimeout(() => {
-        setIsStep2ContinueEnabled(true);
+        setIsWatchPeriodOver(true);
       }, VIDEO_ENABLE_DELAY);
       return () => clearTimeout(timer);
     }
-  }, [currentStep]);
+  }, [currentStep, webinarSubStep]);
 
   const handleVideoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -352,6 +382,29 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
   }
 
+  const handleQuizAnswer = (questionId: string, answer: string) => {
+    setQuizAnswers(prev => ({...prev, [questionId]: answer}));
+  }
+
+  const handleSubmitQuiz = () => {
+    let score = 0;
+    quizQuestions.forEach(q => {
+        if(quizAnswers[q.id] === q.answer){
+            score++;
+        }
+    });
+    setQuizResult({score, total: quizQuestions.length});
+    setQuizAttempted(true);
+    saveApplicationProgress('On Process', 1, { quizScore: score }, false); // Save score
+  }
+  
+  const handleRetakeQuiz = () => {
+      setQuizAnswers({});
+      setQuizResult(null);
+      setQuizAttempted(false);
+      setWebinarSubStep(0); // Go back to webinar
+  }
+
   const processStep = async () => {
     if (isApplicationIneligible) return;
     setIsSubmitting(true);
@@ -416,14 +469,20 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
   
   const getContinueButtonText = () => {
       if (isSubmitting) return <Loader2 className="mr-2 h-4 w-4 animate-spin" />;
+      if (currentStep === 1 && webinarSubStep === 1) return "Submit & Continue";
       return "Save & Continue";
   }
 
   const isContinueDisabled = () => {
       if (isSubmitting || isApplicationIneligible) return true;
       
-      if(currentStep === 1) { // Step 2: Webinar
-        return !isStep2ContinueEnabled;
+      if(currentStep === 1) { // Step 2: Webinar & Quiz
+        if (webinarSubStep === 0) return !isWatchPeriodOver;
+        if (webinarSubStep === 1) {
+            const allAnswered = Object.keys(quizAnswers).length === quizQuestions.length;
+            const passed = quizResult && quizResult.score >= 6;
+            return !allAnswered || (quizAttempted && !passed);
+        }
       }
       
       if(currentStep === 2) { // Step 3: Consent
@@ -453,6 +512,36 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
         </AlertDescription>
     </Alert>
   );
+  
+  const renderQuizResult = () => {
+    if (!quizResult) return null;
+    
+    const passed = quizResult.score >= 6;
+    
+    return (
+        <div className={cn("rounded-md p-4 mb-6", passed ? 'bg-accent/20 border-accent' : 'bg-destructive/20 border-destructive')}>
+            <div className="flex items-center gap-4">
+                {passed ? <CheckCircle className="h-8 w-8 text-accent" /> : <AlertTriangle className="h-8 w-8 text-destructive" />}
+                <div>
+                    <p className="font-bold text-lg">
+                        Your score: {quizResult.score} / {quizResult.total}
+                    </p>
+                    <p className="text-sm text-foreground/80">
+                        {passed ? "Great job! You have passed the quiz. You can now proceed to the next step." : "You need a score of 6 or higher to pass. Please review the webinar and try again."}
+                    </p>
+                </div>
+            </div>
+             {!passed && (
+                 <div className="mt-4 flex justify-end">
+                     <Button variant="secondary" onClick={handleRetakeQuiz}>
+                         <RefreshCw className="mr-2 h-4 w-4" />
+                         Watch Webinar & Retake Quiz
+                     </Button>
+                 </div>
+            )}
+        </div>
+    )
+  }
 
   if (isLoading) {
     return (
@@ -494,7 +583,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
 
       <AnimatePresence mode="wait">
         <motion.div
-          key={currentStep}
+          key={`${currentStep}-${webinarSubStep}`}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
@@ -505,7 +594,8 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
               <CardHeader>
                 <CardTitle>Step {displayedStep?.id}: {displayedStep?.name}</CardTitle>
                  {displayedStep?.id === 1 && <CardDescription>Please provide your basic information.</CardDescription>}
-                 {displayedStep?.id === 2 && <CardDescription>Watch this webinar to understand roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
+                 {displayedStep?.id === 2 && webinarSubStep === 0 && <CardDescription>Watch this webinar to understand the roles and responsibilites of an SRO. The continue button will be enabled after a short period.</CardDescription>}
+                 {displayedStep?.id === 2 && webinarSubStep === 1 && <CardDescription>Please answer the following questions based on the webinar.</CardDescription>}
                  {displayedStep?.id === 3 && <CardDescription>Please answer these questions to confirm your alignment with the role's requirements.</CardDescription>}
                  {displayedStep?.id === 4 && <CardDescription>Upload a 2-3 minute self-introduction video (mp4 format, max 50MB). After uploading, click 'Save & Continue'.</CardDescription>}
                  {displayedStep?.id === 5 && <CardDescription>Please schedule your first round interview with our team.</CardDescription>}
@@ -562,9 +652,11 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                   </>
                 )}
                 {displayedStep?.id === 2 && (
-                    <div className="flex flex-col items-center justify-center">
-                        <div className="aspect-video w-full">
-                           <iframe
+                    <>
+                    {webinarSubStep === 0 && (
+                        <div className="flex flex-col items-center justify-center">
+                            <div className="aspect-video w-full">
+                            <iframe
                                 className="h-full w-full rounded-lg"
                                 src={`https://www.youtube.com/embed/${WEBINAR_VIDEO_ID}?autoplay=1&rel=0&modestbranding=1`}
                                 title="YouTube video player"
@@ -572,8 +664,34 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 allowFullScreen
                             ></iframe>
+                            </div>
                         </div>
-                    </div>
+                    )}
+                    {webinarSubStep === 1 && (
+                        <div className="space-y-6">
+                            {quizAttempted && renderQuizResult()}
+                            {quizQuestions.map((q, index) => (
+                                <div key={q.id}>
+                                    <Label className="font-semibold">{index + 1}. {q.text}</Label>
+                                    <RadioGroup
+                                        name={q.id}
+                                        className="mt-2 space-y-2"
+                                        value={quizAnswers[q.id]}
+                                        onValueChange={(val) => handleQuizAnswer(q.id, val)}
+                                        disabled={quizAttempted}
+                                    >
+                                        {q.options.map((opt, i) => (
+                                            <div key={i} className="flex items-center space-x-2">
+                                                <RadioGroupItem value={opt} id={`${q.id}-${i}`} />
+                                                <Label htmlFor={`${q.id}-${i}`} className="font-normal">{opt}</Label>
+                                            </div>
+                                        ))}
+                                    </RadioGroup>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    </>
                 )}
                 {displayedStep?.id === 3 && (
                     <div className="space-y-8">
@@ -681,17 +799,41 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                 )}
               </CardContent>
               { displayedStep && displayedStep.id < 4 && !isApplicationIneligible && (
-                <CardFooter className="flex justify-end">
-                    <Button 
-                        type="button" 
-                        onClick={processStep} 
-                        disabled={isContinueDisabled()}
-                    >
-                        {getContinueButtonText()}
-                        <span className="ml-2">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                        </span>
-                    </Button>
+                <CardFooter className="flex justify-end gap-4">
+                    {currentStep === 1 && webinarSubStep === 1 && !quizAttempted &&
+                        <Button type="button" variant="secondary" onClick={() => setWebinarSubStep(0)}>
+                            Back to Webinar
+                        </Button>
+                    }
+                    {currentStep === 1 && webinarSubStep === 1 && quizAttempted && quizResult && quizResult.score >= 6 &&
+                         <Button type="button" onClick={processStep} disabled={isContinueDisabled()}>
+                            {getContinueButtonText()}
+                            <span className="ml-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </span>
+                        </Button>
+                    }
+                    {currentStep === 1 && webinarSubStep === 1 && !quizAttempted &&
+                         <Button type="button" onClick={handleSubmitQuiz} disabled={Object.keys(quizAnswers).length !== quizQuestions.length}>
+                             Submit Quiz
+                         </Button>
+                    }
+                     {currentStep === 1 && webinarSubStep === 0 &&
+                        <Button type="button" onClick={() => setWebinarSubStep(1)} disabled={isContinueDisabled()}>
+                            Take Quiz
+                            <span className="ml-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </span>
+                        </Button>
+                     }
+                    {currentStep !== 1 && (
+                        <Button type="button" onClick={processStep} disabled={isContinueDisabled()}>
+                            {getContinueButtonText()}
+                             <span className="ml-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-right"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </span>
+                        </Button>
+                    )}
                 </CardFooter>
               )}
             </form>
@@ -701,3 +843,5 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     </div>
   );
 }
+
+    
